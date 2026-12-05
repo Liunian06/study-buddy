@@ -146,7 +146,7 @@ def office_to_pdf(src, out_pdf):
     from office_compat import OfficeUnavailable, convert_to_pdf
     try:
         convert_to_pdf(src, out_pdf, log)
-    except OfficeUnavailable as e:
+    except (OfficeUnavailable, RuntimeError) as e:
         fail_env(f"无法转换{src.name}：{e}；也可以手动另存为PDF再交给脚本，见references/setup.md")
 
 

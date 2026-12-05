@@ -160,7 +160,7 @@ def docx_to_pdf(docx_path, pdf_path):
     from office_compat import OfficeUnavailable, convert_to_pdf
     try:
         convert_to_pdf(docx_path, pdf_path, lambda m: print(m, file=sys.stderr))
-    except OfficeUnavailable as e:
+    except (OfficeUnavailable, RuntimeError) as e:
         fail(f"无法导出PDF：{e}；可以先生成docx，用Word或LibreOffice手动导出PDF")
 
 

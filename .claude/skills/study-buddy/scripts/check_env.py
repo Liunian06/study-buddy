@@ -12,7 +12,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from office_compat import IS_MAC, IS_WINDOWS, find_soffice, install_hint, wps_registered  # noqa: E402
+from office_compat import IS_MAC, IS_WINDOWS, find_soffice, install_hint, progid_provider, wps_registered  # noqa: E402
 
 # 导入名 -> pip包名。这几个所有平台都必需
 REQUIRED = {"pymupdf": "pymupdf==2.0", "requests": "requests", "docx": "python-docx==1.2.0",
@@ -65,6 +65,10 @@ def main():
     wps_word = pywin32 and wps["word"]       # WPS文字：KWPS.Application
     soffice = find_soffice()
     xelatex = tex_engine()
+    provider_ppt = progid_provider("PowerPoint.Application") if IS_WINDOWS else "unknown"
+    provider_word = progid_provider("Word.Application") if IS_WINDOWS else "unknown"
+    # 静态推断，不是实测：注册表里有ProgID不等于能转成功（WPS接管、Office残留注册都可能失败）
+    caps_source = "registry（静态推断，未实测转换）"
 
     caps = {
         # 转PDF：Windows有Office COM（需pywin32）就用它，之后依次退到WPS COM、LibreOffice
@@ -101,6 +105,8 @@ def main():
                   "wps_com": {"pywin32": pywin32, **wps} if IS_WINDOWS else None,
                   "libreoffice": soffice, "python_pptx": pptx_lib, "xelatex": xelatex},
         "capabilities": caps,
+        "capabilities_source": caps_source,
+        "com_provider": {"powerpoint": provider_ppt, "word": provider_word},
         "missing_optional": optional_missing,
     }
     print(json.dumps(out, ensure_ascii=False, indent=2))

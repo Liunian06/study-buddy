@@ -2,6 +2,27 @@
 
 study-buddy的版本记录。版本号规则：主版本.次版本.修订号。
 
+## [3.13.1] - 2026-12-05
+
+### 修复
+
+- 修复"只装WPS、没有Microsoft Office、没有LibreOffice"的Windows上docx/doc→PDF全链路失败。转换成败的判据改成"产物是否存在且非空"（`_pdf_ok`），Close/Quit/Visible一律改成best-effort、失败只写日志；转换接口挪进统一的`_convert_via_com`通道，Word/PowerPoint COM和WPS COM共用。这样WPS以`/Automation`接管`Word.Application`时不暴露`Quit`、在`finally`里抛`AttributeError`，不会再把已经生成好的PDF判成失败（这是上一版"仅装WPS"机器上docx必然失败的根因）
+- 修复退路循环把"没找到LibreOffice就报错"写在循环体内、导致第一轮Office COM失败后第二轮WPS COM永远轮不到：LibreOffice检查移到两轮COM之后，三档（Office COM / WPS COM / LibreOffice）逐档尝试、每档后判产物
+- WPS演示的`ExportAsFixedFormat`第二参数从`32`改成`2`（`ppFixedFormatTypePDF`；`32`是`SaveAs`的`ppSaveAsPDF`，不属于`ExportAsFixedFormat`的枚举，原退路大概率无效）。**WPS真机需确认**，见下"需要知道的"
+
+### 变更
+
+- `check_env.py`新增两个字段，`capabilities`本身的取值不变：`capabilities_source`标明能力是注册表静态推断、未实测转换（注册表里有ProgID不等于能转成功），`com_provider`标明`Word.Application`/`PowerPoint.Application`实际由谁实现（`office`/`wps`/`other`/`unknown`）。判断不依赖`.Version`（WPS会伪装成12.0），改读CLSID指向的可执行文件名，仍只读注册表不启动程序
+- 转换失败时错误信息逐档聚合：`OfficeUnavailable`里同时带上Office COM、WPS COM、LibreOffice三档各自的原因，不再只报最后一档；被WPS接管时Office轮记一条"跳过"而不是"失败"
+- 当注册表显示Office的ProgID已被WPS接管时，跳过第一轮Office COM、直接用WPS（省一次重复驱动WPS的`DispatchEx`）；真Office机器行为完全不变
+- COM转换可选子进程隔离+超时：设`STUDY_BUDDY_COM_ISOLATED=1`时在子进程里跑、超过`STUDY_BUDDY_COM_TIMEOUT`（默认180秒）杀掉，缓解COM挂死和僵尸进程；**默认关闭**，不设时仍在进程内直调，真机行为不变
+- `ocr_cli.py`、`convert_submission.py`的调用点现在把`RuntimeError`也走"环境错误"出口（原来只捕`OfficeUnavailable`），避免转换中途失败被上层吞成一行`status=failed`
+
+### 需要知道的
+
+- **没有在装WPS的机器上实测过**：本机没有WPS，本版本结论来自离线桩验证（用假`win32com`模拟五种COM行为剧本）加作者在真Office机器上的冒烟回归。`ExportAsFixedFormat(路径, 2)`在WPS演示上是否真出PDF、`KWPS.Application`在真机上的`Quit`行为、转换后是否残留`wps.exe`进程，都需要在装了WPS的机器上回归确认
+- 子进程隔离默认关闭是有意的：它会改变COM在真Office上的生命周期语义（自动化实例不再与父进程共享），需要先在真机确认再决定是否默认开
+
 ## [3.13.0] - 2026-11-23
 
 ### 新增
