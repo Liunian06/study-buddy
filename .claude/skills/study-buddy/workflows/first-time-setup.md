@@ -23,7 +23,7 @@
    - 各平台的安装命令和常见问题见[setup.md](../references/setup.md)的“安装”一节
 3. 建数据目录和配置文件：运行`python scripts/ocr_cli.py --init-config`，在当前目录下建好`study-buddy-data/`并从模板生成`config.json`；已经存在的不覆盖。把`config.json`的路径告诉用户，请用户自己填：`paddle.api_key`（OCR引擎，优先使用；`oxr.api_key`、`mineru.api_key`是另外两家的key，有就填。都不填则用OXR免费接口，失败再退用MinerU免登录轻量接口，速度和效果略差）和`vlm`下的`base_url`、`model`、`api_key`（转写图片，不填则图片标为“未转写”）。模板里的`sk-123`等是示例值，不是真key，见[setup.md](../references/setup.md)。agent不询问、不读取、不复述key
 4. 建学期总览：套用[semester.template.md](../assets/templates/semester.template.md)生成空的`学期规划.md`，填学期名、学期号和今天的日期，其余表格留空；文件已存在则不动
-5. 建项目规则文件（只有第1步记下的是空目录才做）：把[project-rules.template.md](../assets/templates/project-rules.template.md)的内容原样写成工作目录下的`CLAUDE.md`和`AGENTS.md`两个文件，让之后每次在这个目录里打开助手都先加载本skill，不会忘记处理规则。已经存在同名文件的不覆盖、不追加，告诉用户可以自己把这段规则加进去；非空目录不建，不往用户已有的文件夹里放文件
+5. 建项目规则文件（只有第1步记下的是空目录才做）：检测到空目录时先向用户确认，再决定建不建。告诉用户检测到当前目录是空的，但智能助手有时会默认新建一个临时空文件夹来处理任务，这种一次性目录里建了规则文件也没用，请用户确认这个目录是不是自己长期使用的工作目录，确认后再建。用户确认后，把[project-rules.template.md](../assets/templates/project-rules.template.md)的内容原样写成工作目录下的`CLAUDE.md`和`AGENTS.md`两个文件，让之后每次在这个目录里打开助手都先加载本skill，不会忘记处理规则。已经存在同名文件的不覆盖、不追加，告诉用户可以自己把这段规则加进去；用户说这是临时目录、或想换别的目录时，不在这里建，也不往用户已有的文件夹里放文件
 6. 建第一门课：问用户第一门课的名字，进入[organize-materials.md](organize-materials.md)的第1步建课，之后按那个工作流继续
 
 ## 产出
