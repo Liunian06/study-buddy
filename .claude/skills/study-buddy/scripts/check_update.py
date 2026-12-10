@@ -189,10 +189,10 @@ def check_update(
     command, project_dir = update_command()
     where = f"（在 {project_dir} 目录下运行，这个 skill 装在项目里）" if project_dir else ""
     if latest_t[0] == local_t[0]:
-        auto = "自动更新：是。同一主版本，按 SKILL.md 的“自动更新”规则直接运行更新命令，不用问用户。"
+        auto = "请先把更新内容和更新命令告诉用户，经用户确认后再运行，不要自动更新。"
     else:
-        auto = ("自动更新：否。主版本升级，可能有不兼容的变更，不要自动更新：先把更新内容告诉用户，"
-                "用户同意后再运行更新命令。")
+        auto = ("主版本升级，可能有不兼容的变更，请先把更新内容和更新命令告诉用户，"
+                "用户同意后再运行，不要自动更新。")
     latest_s, local_s = ".".join(map(str, latest_t)), ".".join(map(str, local_t))
     text = changelog_text if changelog_text is not None else fetch_changelog(f"v{latest_s}")
     notes = changelog_between(text, local_t, latest_t) if text else ""
