@@ -30,14 +30,18 @@
 ```text
 请帮我安装 study-buddy 这个 skill，仓库地址：https://github.com/Liunian06/study-buddy
 
-1. 先检查当前工作目录是不是空目录（可以忽略 .claude、.agents 这类 AI 助手自己生成的隐藏目录），记下结果，第 3 步用它向我推荐安装位置。
-2. 检查当前系统（Windows、macOS、Linux 都支持）、是否已安装 Office（PowerPoint 和 Word）、WPS Office 或 LibreOffice（Windows 上三者有其一即可，macOS 和 Linux 需要 LibreOffice）、Node.js 版本是否 >= 22.20、Python 版本是否 >= 3.10。任何一项不满足，先告诉我，不要自行安装。
-3. 推荐安装位置，经我确认后再装，不要自动决定：智能助手有时会默认新建一个临时空文件夹来处理任务，直接据“空目录”自动装在项目里会把 skill 装进一次性目录。所以请根据第 1 步的检测结果说明你的判断，向我推荐一个最佳位置并给出理由，再让我从下面几种里选一个，确认后才运行安装命令：
-   - 装在当前文件夹（不带 -g）：npx skills add Liunian06/study-buddy --skill study-buddy。适合当前目录是我长期使用的项目或课程文件夹，skill 和之后生成的 study-buddy-data/ 都在这个目录下，方便统一管理
-   - 全局安装（带 -g）：npx skills add Liunian06/study-buddy --skill study-buddy -g。不往任何项目文件夹里放 skill 文件，任意目录都能用
-   - 我指定别的目录：先进入我给的文件夹，再运行不带 -g 的命令
-   当前目录看起来是临时或一次性目录，或你无法判断是不是我长期使用的目录时，默认推荐全局安装，并提醒我这里可能不是长期使用的文件夹。
-   如果命令让我选择 agent，请选择你自己（我当前使用的这个 agent）。
+1. 检查环境与当前目录：
+   - 检查当前系统（Windows、macOS、Linux 都支持）、是否已安装 Office（PowerPoint 和 Word）、WPS Office 或 LibreOffice（Windows 上三者有其一即可，macOS 和 Linux 需要 LibreOffice）、Python 版本是否 >= 3.10，以及是否可用 npx（Node.js >= 22.20）。系统、Office/WPS/LibreOffice 或 Python 任何一项不满足，先告诉我，不要自行安装；如果没有 npx，不阻塞安装，后续改用 GitHub Releases 发行包安装。
+   - 检查当前工作目录是不是空目录（可以忽略 .claude、.agents 这类 AI 助手自己生成的隐藏目录），判断它是否像我长期使用的项目或课程文件夹。
+2. 推荐并确认安装位置（不要自动决定）：
+   智能助手有时会默认新建一个临时空文件夹来处理任务，直接据“空目录”自动装在项目里会把 skill 装进一次性目录。请根据上一步对当前目录的检查结果，向我说明判断和理由，推荐一个最佳位置（当前目录看起来是临时或一次性目录，或无法判断是不是我长期使用的目录时，默认推荐全局安装，并提醒我这里可能不是长期使用的文件夹），再让我从下面几种里选一个，确认后再执行安装：
+   - 装在当前文件夹（项目内安装）：适合当前目录是我长期使用的项目或课程文件夹，skill 和之后生成的 study-buddy-data/ 都在这个目录下，方便统一管理
+   - 全局安装：不往任何项目文件夹里放 skill 文件，任意目录都能用
+   - 我指定别的目录：安装到我指定的文件夹里
+3. 执行安装：
+   确认位置后，按第 1 步的检查结果选择安装方式：
+   - 有 npx：项目内安装运行 npx skills add Liunian06/study-buddy --skill study-buddy（指定目录先进入该目录再运行）；全局安装运行 npx skills add Liunian06/study-buddy --skill study-buddy -g。如果命令让我选择 agent，请选择你自己（我当前使用的这个 agent）。
+   - 没有 npx：从 GitHub Releases（https://api.github.com/repos/Liunian06/study-buddy/releases/latest 或 https://github.com/Liunian06/study-buddy/releases/latest）下载最新的 study-buddy-v<版本号>.zip，解压后把其中的 study-buddy/ 目录放到所选位置对应的 skills 目录下（如 Claude Code 为 <目标目录>/.claude/skills/study-buddy/ 或全局 ~/.claude/skills/study-buddy/，通用客户端为 .agents/skills/study-buddy/ 或 ~/.agents/skills/study-buddy/）。
 4. 安装完成后，从命令输出中确认 skill 的实际安装目录，阅读其中的 references/setup.md，运行 scripts/check_env.py 检查环境，再按结果和 setup.md 的“安装”一节安装缺少的 Python 依赖，需要时再装 LibreOffice。装依赖和系统软件前先问我，Python 依赖还要问我装到哪个 Python 环境；Mac 和 Linux 不要装 pywin32；TeX 只在我整理考试提纲时才需要，现在不用装。
 5. 全部完成后，告诉我安装结果（装在哪个位置：项目内还是全局、具体在哪个目录），然后阅读安装目录下的 references/introduction.md，向我介绍这个 skill 的功能和使用流程，并问我想先做什么。
 
@@ -49,7 +53,7 @@
 
 <br>
 
-支持 Windows、macOS 和 Linux。Windows 上装有 PowerPoint 和 Word 时默认用它们，没有时依次改用 WPS COM（WPS 文字 `KWPS.Application`、WPS 演示 `KWPP.Application`）和 LibreOffice；macOS 和 Linux 需要安装 [LibreOffice](https://www.libreoffice.org/)。另外需要 [Node.js](https://nodejs.org/) 22.20 及以上、Python 3.10 及以上，以及支持 Skills 的 AI 编程助手（如 [Claude Code](https://claude.com/claude-code)）。
+支持 Windows、macOS 和 Linux。Windows 上装有 PowerPoint 和 Word 时默认用它们，没有时依次改用 WPS COM（WPS 文字 `KWPS.Application`、WPS 演示 `KWPP.Application`）和 LibreOffice；macOS 和 Linux 需要安装 [LibreOffice](https://www.libreoffice.org/)。另外需要 Python 3.10 及以上，以及支持 Skills 的 AI 编程助手（如 [Claude Code](https://claude.com/claude-code)）；使用 `npx` 安装需要 [Node.js](https://nodejs.org/) 22.20 及以上，没有 `npx` 也可以直接从 Releases 下载 zip 包安装。
 
 1. 安装 skill，按提示选择你使用的 AI 编程助手。装在哪里看你自己的情况：
 

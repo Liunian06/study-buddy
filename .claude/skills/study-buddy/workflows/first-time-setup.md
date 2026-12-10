@@ -14,7 +14,7 @@
 
 ## 步骤
 
-1. 记下工作目录是不是空目录（忽略`.claude`、`.agents`这类AI助手自己生成的隐藏目录），第5步用它决定要不要建项目规则文件。要在建`study-buddy-data/`之前看，建完就不空了
+1. 先记录工作目录是不是空目录（忽略`.claude`、`.agents`这类AI助手自己生成的隐藏目录）。要在建`study-buddy-data/`之前看，建完就不空了
 2. 检查环境：运行`python scripts/check_env.py`（macOS、Linux用`python3`），它只读检查、不安装任何东西，输出平台、Python版本、缺哪些必需的Python包、各功能能不能用（转PPT和DOC、生成pptx、编译提纲）和缺失项的安装命令。按结果处理：
    - `python_ok`为假：Python低于3.10，如实告诉用户，装不了就停在这里
    - `missing_required`不为空：缺必需的Python包。先问用户要装到哪个Python环境，同意后运行结果里的`install`命令。Mac和Linux的命令里没有`pywin32`，不要自己加
