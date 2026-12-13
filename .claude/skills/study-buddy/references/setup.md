@@ -13,13 +13,13 @@ Windows上三者（Office、WPS、LibreOffice）都没有时，转换步骤报�
 
 - Windows 10/11（本机验证），或macOS、Linux。Windows上建议安装Office（PowerPoint和Word，本机验证版本为16.0），没装Office或COM失败时会改用WPS Office（下载 https://www.wps.cn ）或LibreOffice：Windows `winget install TheDocumentFoundation.LibreOffice`，macOS `brew install --cask libreoffice`，Linux `sudo apt install libreoffice`
 - Python 3.10以上（本机验证版本为3.14）
-- OCR引擎有三家供应商：Paddle（百度，PaddleOCR-VL-1.6）、OXR（SoMark）、MinerU，key互不通用。默认用Paddle。没填某家的key时，该家只能用免费或免登录的接口（OXR免费接口、MinerU轻量接口），Paddle没有免费路径。
+- OCR引擎有三家供应商：Paddle（百度，PaddleOCR-VL-1.8）、OXR（SoMark）、MinerU，key互不通用。默认用Paddle。没填某家的key时，该家只能用免费或免登录的接口（OXR免费接口、MinerU轻量接口），Paddle没有免费路径。
 - 自动选择和失败退路用同一条优先级链：**paddle key → oxr key（商业版）→ mineru key（精准解析）→ oxr免费接口 → mineru免登录轻量接口**。没填key的档位跳过（oxr免费接口、mineru轻量接口不需要key，永远在链里）；运行从第一个可用的档位开始，某一档失败时依次退到后面的档位，退用的原因记在摘要的`warnings`里。用`--engine`切换起点，或在`config.json`里写`engine`：
 
 | 引擎 | 要不要key | 单块上限 | 特点 |
 |---|---|---|---|
 | `oxr` | 免费接口不要（`api_key`留示例值或留空）；商业版要，填进`oxr.api_key` | 20页、10MB（用户给出的免费版上限，商业版沿用） | 备选。SoMark，同步。免费接口同一时间只处理一个任务，实测约5秒一页，不保证稳定，没有隐私声明；填了key就改走商业版地址`https://somark.ai/api/v1`，请求方式相同。没有书页码和页眉页脚信息 |
-| `paddle` | 要，到 https://aistudio.baidu.com/paddleocr 申请 | 100页（免费版，用户给出）、本地上传50MB（官方文档） | 默认。百度PaddleOCR-VL-1.6，异步提交加轮询，整本443页教材实测约15分钟、0个失败块。免费额度每天2万页，0点刷新（用户给出，未核实） |
+| `paddle` | 要，到 https://aistudio.baidu.com/paddleocr 申请 | 100页（免费版，用户给出）、本地上传50MB（官方文档） | 默认。百度PaddleOCR-VL-1.8，异步提交加轮询，整本443页教材实测约15分钟、0个失败块。免费额度每天2万页，0点刷新（用户给出，未核实） |
 
 - Paddle适合整本教材这类大文件。额度用完或key无效时（HTTP 401、403），这份资料后面的块自动退到链里的下一档（见上），已完成的块保留；链上所有档位都失败才停止提交后面的块，次日重新运行即可补齐。退用意味着资料会上传到另一家供应商，页码精度和图片处理也可能不同，要在摘要里告诉用户
 - 两个引擎可以混用：同一份资料先用一个、失败的块换另一个重跑，草稿格式一样
@@ -105,7 +105,7 @@ python3 -c "import pymupdf, requests, docx, pptx, markdown_it, PIL; print('ok')"
 |---|---|
 | `engine` | 默认引擎，`paddle`、`oxr`或`mineru`，模板里是`paddle`；命令行的`--engine`优先 |
 | `paddle.api_key` | 用户自己申请的key。模板里是示例值`paddle-token-123`；不填或保留示例值时，跳过Paddle这一档，从优先级链的下一档开始 |
-| `paddle.model` | 默认`PaddleOCR-VL-1.6`，能输出带公式和表格的Markdown。`PP-OCRv6`只返回带框的图，没有文字，不适用 |
+| `paddle.model` | 默认`PaddleOCR-VL-1.8`，能输出带公式和表格的Markdown。`PP-OCRv6`只返回带框的图，没有文字，不适用 |
 | `paddle.max_pages_per_chunk`、`paddle.max_mb_per_chunk` | 单块页数和大小上限，默认100页、45MB |
 | `oxr.base_url` | OXR接口地址，默认免费接口；改用正式版时换成正式地址 |
 | `oxr.api_key`、`oxr.paid_base_url` | 商业版key，模板里的示例值`OXR_API_KEY`（旧版的`dummy`同样）视为没填，走免费接口；填了真实key就用`paid_base_url`（默认`https://somark.ai/api/v1`） |

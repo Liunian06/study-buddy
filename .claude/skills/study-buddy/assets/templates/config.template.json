@@ -12,7 +12,7 @@
   "paddle": {
     "base_url": "https://paddleocr.aistudio-app.com/api/v2/ocr/jobs",
     "api_key": "paddle-token-123",
-    "model": "PaddleOCR-VL-1.6",
+    "model": "PaddleOCR-VL-1.8",
     "max_pages_per_chunk": 100,
     "max_mb_per_chunk": 45,
     "timeout_seconds": 300,

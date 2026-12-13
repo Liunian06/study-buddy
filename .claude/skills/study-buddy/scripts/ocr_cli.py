@@ -2,7 +2,7 @@
 """把课件、参考资料、往年题、作业要求转成带页码和图片转写的Markdown草稿。
 
 流程：Office转PDF（Windows依次用Office COM、WPS COM、LibreOffice；Mac、Linux用LibreOffice）、切分、上传OCR引擎（OXR、Paddle或MinerU）、按页组装、下载图片、VLM转写图片、合并、校验。
-用--engine选择引擎，默认取config.json里的engine，没写则用paddle（PaddleOCR-VL-1.6）。
+用--engine选择引擎，默认取config.json里的engine，没写则用paddle（PaddleOCR-VL-1.8）。
 优先级：paddle key → oxr key（商业版）→ mineru key（精准解析）→ oxr免费接口 → mineru免登录轻量接口。paddle没填key时自动在后几档里选；mineru失败时退用oxr（有oxr key用商业版）。
 结果以JSON摘要输出到stdout，日志输出到stderr。
 

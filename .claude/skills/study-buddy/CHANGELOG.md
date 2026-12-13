@@ -2,6 +2,12 @@
 
 study-buddy的版本记录。版本号规则：主版本.次版本.修订号。
 
+## [3.13.5] - 2026-12-13
+
+### 变更
+
+- Paddle OCR 默认模型由 `PaddleOCR-VL-1.6` 升级为 `PaddleOCR-VL-1.8`（`config.template.json`、`ocr_cli.py` 文档字符串、`references/setup.md` 同步更新）
+
 ## [3.13.4] - 2026-12-10
 
 ### 变更
