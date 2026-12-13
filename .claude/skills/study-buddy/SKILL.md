@@ -1,7 +1,7 @@
 ---
 name: study-buddy
 description: 帮同时修多门晦涩课程的大学生，用最少时间让每门课的考核达到及格线，也可以按课程设目标分冲高分。它能把老师发的大量课件和资料转写成按知识点排布的讲义，规划全学期每周要准备什么，按讲义逐节带学，考前根据剩余时间和往年题速通全部考点，并完整完成个人或小组的presentation、课程论文、case study、task和其他作业。当用户说“这门课怎么及格”“这门课想冲90”“老师发了一堆课件”“带我学下一节”“后天考试”“下周要做pre”“要交一篇论文”“这个case study怎么写”时使用，即使用户没有提到“学习”。用户说“更新study-buddy”时也使用。不用于深入研究，不在考试或限时测验进行中代答，也不做选课咨询和职业规划。
-version: 3.13.5
+version: 3.14.0
 ---
 
 # 学习搭子（study-buddy）
@@ -23,6 +23,7 @@ study-buddy/
 │   ├── design-learning-style.md          # 设计学习风格
 │   ├── study-with-notes.md               # 跟课学习
 │   ├── cram-for-exam.md                  # 期末速通
+│   ├── exam-review.md                    # 阶段复习（期中/期末）
 │   ├── make-exam-notes.md                # 考试提纲（开卷提纲、小抄、教材查阅指南、闭卷背诵稿）
 │   ├── prepare-presentation.md           # Presentation
 │   ├── write-course-paper.md             # 课程论文
@@ -42,6 +43,7 @@ study-buddy/
 │   │   ├── socratic.md                   # 苏格拉底式
 │   │   └── story.md                      # 故事式
 │   ├── exam-cramming.md                  # 诊断、时间分配、检索/间隔/交错练习、往年题、模拟
+│   ├── exam-review.md                    # 阶段复习：范围确定、掌握度六档、诊断驱动循环、动作策略集、试卷三件套
 │   ├── exam-notes.md                     # 考试规则对应的产出、各提纲怎么写、tex写法、编译失败怎么改
 │   ├── community.md                      # 什么时候给赞赏码和反馈群二维码、怎么给、群二维码的有效期
 │   ├── presentation.md                   # 评分维度、结构、页数与时长、讲稿、Q&A
@@ -63,6 +65,12 @@ study-buddy/
 │   │   ├── exam-closed.template.tex      # 闭卷背诵稿，同源可编译填空版
 │   │   ├── mistakes.template.md          # 错题本
 │   │   ├── cram-plan.template.md         # 速通计划
+│   │   ├── review-plan.template.md       # 阶段复习计划（知识点与掌握度、最小记忆包、执行记录）
+│   │   ├── exam-scope.template.md        # 阶段复习的考试范围文件
+│   │   ├── simulation-paper.template.md  # 模拟卷（诊断卷、检验卷、完整卷）
+│   │   ├── answer-sheet.template.md      # 模拟卷答题卡
+│   │   ├── grading-sheet.template.md     # 模拟卷批改记录
+│   │   ├── study-profile.template.md     # 学习档案.md（跨课程）
 │   │   ├── presentation.template.md      # pre结构、PPT大纲、讲稿、Q&A
 │   │   ├── paper.template.md             # 论文骨架
 │   │   ├── assignment.template.md        # 作业要求拆解和交付物骨架
@@ -101,6 +109,7 @@ study-buddy-data/
 ├── 学期规划.md                           # 当前学期总览：课程清单、截止时间、每周清单
 ├── 学习偏好.md                           # 当前讲解风格和用户补充的要求，所有课共用
 ├── 学习风格/                              # 用户自己设计的风格文件（放这里，skill更新不会丢）
+├── 学习档案.md                           # 跨课程：已学知识点及掌握度、长期卡点、节奏偏好、可迁移类比
 └── 0101_微观经济学/                       # <学期号2位><课程序号2位>_<课程名>
     ├── 原始资料/                          # 用户放入的原件，只读不改
     ├── 课程资料/                          # 整理后的副本（复制并改名），ocr_cli.py读这里
@@ -111,8 +120,14 @@ study-buddy-data/
     ├── 媒体/                              # 中间文件：下载的图片
     ├── 草稿/                              # 中间文件：OCR组装稿和图片转写的合并稿
     ├── 讲义/                              # 讲义，第NN章_<知识点名>.md
-    ├── <YYYY-MM-DD>_速通计划.md           # 速通计划
-    ├── 考试提纲/                          # 开卷提纲、小抄、教材查阅指南、闭卷背诵稿：tex源文件和PDF
+    ├── 考试复习/                          # 按考试分子目录：期中、期末、小测_<YYYY-MM-DD>或用户指定的名字
+    │   ├── 期中/                          # 一次考试一个子目录，按需创建
+    │   │   ├── <课程名>_期中_考试范围.md   # 考试范围、依据来源、考点权重
+    │   │   ├── <课程名>_期中_复习计划.md   # 知识点与掌握度、最小记忆包、执行记录
+    │   │   ├── 考试提纲/                  # 开卷提纲、小抄、教材查阅指南、闭卷背诵稿：tex源文件和PDF
+    │   │   └── 模拟卷/                    # 第NN套_<类型>_模拟卷/答题卡/批改记录，类型取诊断、检验、完整
+    │   ├── 期末/                          # 同上，考前3天内另有<课程名>_期末_速通计划.md
+    │   └── 小测_<YYYY-MM-DD>/             # 同上，用户指定名字时用用户给的名字
     ├── 演示文稿/                          # pre底稿、翻译稿、pptx、_图表/
     ├── 论文/                              # 论文底稿、修改稿、翻译稿、提交文件、_图表/
     └── 作业/                              # 作业底稿、翻译稿、提交文件、_图表/
@@ -129,8 +144,9 @@ study-buddy-data/
 | 学期规划 | “这学期怎么安排”“这周要做什么”“这门课怎么才能及格”“这门课想冲90” | 各课`课程信息.md`里的目标和路径，`学期规划.md`里的总览和每周清单 | [plan-semester.md](workflows/plan-semester.md) |
 | 设计学习风格 | “换个讲法”“我想自己设计学习风格”“这样讲我不喜欢”；资料整理确认完知识结构、还没有`学习偏好.md`时自动进入 | `学习偏好.md`，用户自己设计的`学习风格/<名称>.md`，第一节的样张 | [design-learning-style.md](workflows/design-learning-style.md) |
 | 跟课学习 | “带我学下一节”“讲讲第三节” | 讲解、小测批改、错题本 | [study-with-notes.md](workflows/study-with-notes.md) |
-| 期末速通 | “后天考试”“考前怎么复习” | 速通计划、模拟卷批改、考前速记清单 | [cram-for-exam.md](workflows/cram-for-exam.md) |
-| 考试提纲 | “开卷考试帮我整理提纲”“帮我做小抄”“闭卷怎么背”“整理一份能打印的复习资料” | `考试提纲/`下的tex源文件和PDF：开卷提纲、小抄、教材查阅指南、闭卷背诵稿加填空版 | [make-exam-notes.md](workflows/make-exam-notes.md) |
+| 期末速通 | “后天考试”“考前怎么复习” | `考试复习/<考试名>/`下的速通计划、模拟卷批改、考前速记清单 | [cram-for-exam.md](workflows/cram-for-exam.md) |
+| 阶段复习 | “期中怎么复习”“期末复习怎么搞”“下周有个小测”“还有几周考试，先把范围确定下来” | `考试复习/<考试名>/`下的考试范围、复习计划、模拟卷三件套，更新后的`学习档案.md` | [exam-review.md](workflows/exam-review.md) |
+| 考试提纲 | “开卷考试帮我整理提纲”“帮我做小抄”“闭卷怎么背”“整理一份能打印的复习资料” | `考试复习/<考试名>/考试提纲/`下的tex源文件和PDF：开卷提纲、小抄、教材查阅指南、闭卷背诵稿加填空版 | [make-exam-notes.md](workflows/make-exam-notes.md) |
 | Presentation | “下周要做pre”“小组pre我负责第三部分” | pre底稿和pptx | [prepare-presentation.md](workflows/prepare-presentation.md) |
 | 课程论文 | “要交一篇3000字的论文” | 完整论文和提交文件 | [write-course-paper.md](workflows/write-course-paper.md) |
 | 完成作业 | “这个case study怎么写”“帮我做这个task”“这份个人作业” | 完整作业和提交文件 | [complete-assignment.md](workflows/complete-assignment.md) |
@@ -141,7 +157,7 @@ study-buddy-data/
 - 一门课第一次使用：先进资料整理，带学和速通都要用到它产出的讲义。用户没整理资料就直接问带学、速通或作业时，先提示并跳转到资料整理（作业类可以在没有讲义时先做，但会缺课程理论依据，要告诉用户）
 - 考试只剩3天以内：进期末速通，不再走完整的跟课学习；风格一律直讲
 - 用户嫌讲法不对（“太绕了”“看着没感觉”“换个讲法”）：进设计学习风格；只是某个概念没听懂，不进，按跟课学习里的换讲法处理
-- 要的是可打印的提纲、小抄、背诵稿：进考试提纲；要的是考前的复习计划、做题和模拟：进期末速通。考试规则（能带什么）只听用户说的，全闭卷只做背诵稿
+- 要的是可打印的提纲、小抄、背诵稿：进考试提纲；距考试3天以上、要成体系地复习：进阶段复习；不足3天、要的是考前的复习计划、做题和模拟：进期末速通。考试规则（能带什么）只听用户说的，全闭卷只做背诵稿
 - 作业是pre走Presentation，是论文走课程论文，其余（case study、task、报告、习题）走完成作业
 - 用户只说“这门课怎么办”“我快挂了”这类笼统的话：进学期规划
 
