@@ -1,7 +1,7 @@
 ---
 name: study-buddy
 description: 帮同时修多门晦涩课程的大学生，用最少时间让每门课的考核达到及格线，也可以按课程设目标分冲高分。它能把老师发的大量课件和资料转写成按知识点排布的讲义，规划全学期每周要准备什么，按讲义逐节带学，考前根据剩余时间和往年题速通全部考点，并完整完成个人或小组的presentation、课程论文、case study、task和其他作业。当用户说“这门课怎么及格”“这门课想冲90”“老师发了一堆课件”“带我学下一节”“后天考试”“下周要做pre”“要交一篇论文”“这个case study怎么写”时使用，即使用户没有提到“学习”。用户说“更新study-buddy”时也使用。不用于深入研究，不在考试或限时测验进行中代答，也不做选课咨询和职业规划。
-version: 3.14.1
+version: 3.15.0
 ---
 
 # 学习搭子（study-buddy）
@@ -60,7 +60,9 @@ study-buddy/
 │   │   ├── preference.template.md        # 学习偏好.md
 │   │   ├── project-rules.template.md     # 空目录初始化时写入 CLAUDE.md 和 AGENTS.md 的项目规则
 │   │   ├── exam-open.template.tex        # 开卷提纲（目录、术语/公式/题型速查表）
-│   │   ├── exam-sheet.template.tex       # 小抄（三栏，限页数时自动缩放）
+│   │   ├── exam-sheet.template.tex       # 小抄（A4横版7栏，默认5mm边距、5pt字号、5pt行距、彩色全类型高亮，超页删减内容不缩字号）
+│   │   ├── exam-ruler.template.tex       # 打印标尺源码（1mm–7mm边距、7栏字号行距、细线、色号与外框测试）
+│   │   ├── exam-ruler.pdf                # 预编译打印标尺PDF，做小抄前可直接提供给用户打印实测
 │   │   ├── exam-textbook.template.tex    # 教材查阅指南（考点对应教材页码）
 │   │   ├── exam-closed.template.tex      # 闭卷背诵稿，同源可编译填空版
 │   │   ├── mistakes.template.md          # 错题本
@@ -96,7 +98,7 @@ study-buddy/
     ├── build_pptx.py                     # 从Markdown生成pptx（Windows优先PowerPoint COM，否则python-pptx）
     ├── office_compat.py                  # Office转PDF的跨平台实现（Windows依次用Office COM、WPS COM、LibreOffice），由ocr_cli.py、convert_submission.py调用
     ├── convert_submission.py             # 把Markdown转成提交格式（docx、pdf等）
-    ├── compile_tex.py                    # 编译考试提纲的tex为PDF（xelatex），支持填空版、限页数自动缩放
+    ├── compile_tex.py                    # 编译考试提纲的tex为PDF（xelatex），支持填空版、页数上限检查
     ├── check_env.py                      # 只读检查运行环境（平台、Python包、LibreOffice、TeX），列出缺失项和安装命令
     └── check_update.py                   # 版本更新检测（由ocr_cli.py、build_pptx.py、convert_submission.py、compile_tex.py在结束时调用）
 ```

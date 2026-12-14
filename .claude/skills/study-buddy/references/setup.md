@@ -184,11 +184,11 @@ python3 -c "import pymupdf, requests, docx, pptx, markdown_it, PIL; print('ok')"
 | `tex` | tex源文件，UTF-8编码 |
 | `-o`、`--output` | 输出PDF路径，默认与tex同名；`--fill`时文件名加“_填空版”。同名PDF会被覆盖 |
 | `--fill` | 编译填空版：模板里的`\kw{答案}`变成下划线空白；不加时是加粗 |
-| `--max-pages` | 页数上限（小抄填1）。超页时依次缩小字号、行距和页边距（9pt到6pt）重新编译，缩到最小仍超则返回`overflow` |
+| `--max-pages` | 页数上限（小抄填1）。超页时不自动缩放字号，直接返回`overflow`，需删减内容后重新编译 |
 | `--keep` | 保留临时编译目录，排查用 |
 
 - 退出码：0成功；1编译失败或超页，按输出里`errors`的行号改tex后重新编译；2参数或环境错误（找不到xelatex等）
-- 输出：stdout是JSON，含`status`（ok、error、overflow、no_engine）、`pages`、`pdf`、`scale`（缩放后的字号等）、`last_page_fill`（最后一页内容占页面高度的比例，小抄用来判断还能不能补内容）、`warnings`（缺字、行宽溢出）、`errors`和`hints`；stderr是进度日志
+- 输出：stdout是JSON，含`status`（ok、error、overflow、no_engine）、`pages`、`pdf`、`last_page_fill`（最后一页内容占页面高度的比例，小抄用来判断还能不能补内容）、`warnings`（缺字、行宽溢出）、`errors`和`hints`；stderr是进度日志
 - 脚本在临时的ASCII目录里编译，所以tex路径含中文或空格没有问题；每次最多编译三遍，让目录、页码引用和longtable稳定
 
 ### 版本更新检测

@@ -3,8 +3,7 @@ r"""编译考试提纲的tex源文件为PDF（xelatex，MiKTeX或TeX Live都行�
 
 用法：python compile_tex.py 提纲.tex [-o 输出.pdf] [--fill] [--max-pages N] [--keep]
   --fill        编译填空版：模板里的\kw{答案}变成下划线空白；不加时\kw是加粗
-  --max-pages   页数上限（如一页A4小抄填1）：超页时依次缩小字号、行距和页边距重新编译，直到不超；
-                缩到最小仍超则返回overflow，需要删减内容
+  --max-pages   页数上限（如一页A4小抄填1）：超页时不自动缩放字号，直接返回overflow，需要删减内容后重编
 结果以JSON输出到stdout，进度日志输出到stderr。成功时含pages和last_page_fill（最后一页内容占页面高度的比例）。
 
 退出码：0成功；1编译失败或超页（按errors里的行号改tex后重新编译）；2参数或环境错误（找不到xelatex等）。
@@ -19,9 +18,6 @@ import sys
 import tempfile
 from pathlib import Path
 
-# 缩放阶梯：(字号pt, 行距pt, 页边距mm)。模板默认字号是9pt，阶梯从比它小的开始
-LADDER = [(8.5, 10.2, 10), (8, 9.6, 9), (7.5, 9.0, 8), (7, 8.4, 7), (6.5, 7.8, 6), (6, 7.2, 5)]
-MIN_READABLE = 7.0  # 小于这个字号打印后可能难以辨认，给出警告
 TIMEOUT = 300
 
 def _install_hint():
@@ -182,17 +178,51 @@ def page_count(text):
     return int(m.group(1)) if m else None
 
 
-def last_page_fill(pdf):
-    """最后一页内容占页面高度的比例（0到1）。小抄只会缩小不会放大，agent靠这个判断要不要补内容"""
+# 最后一页的填充比例交给 LaTeX 自己算：\pagetotal 是当前页已用高度，\pagegoal 是页面目标高度，
+# 两者相除得到百分比，编译时打到日志里，由 parse_fill 读出来。不解析 PDF，不依赖任何 PDF 库。
+# 探针注入在 \end{document} 之前，模板源文件不用改，也不需要 agent 手写这段。
+# 注意用 \newcount 分配独立寄存器：裸用 \count254 会撞上 LaTeX 的 \count@，引发 Arithmetic overflow。
+# 最后一页刚好写满、页面已输出时 \pagegoal 回到 \maxdimen，此时按满页算。
+FILL_PROBE = r"""
+\newcount\sbfilltotal
+\newcount\sbfillgoal
+\newcount\sbfillpct
+\AtEndDocument{%
+  \par
+  \ifdim\pagegoal=\maxdimen
+    \sbfillpct=100
+  \else
+    \sbfilltotal=\pagetotal
+    \sbfillgoal=\pagegoal
+    \divide\sbfilltotal by65536
+    \divide\sbfillgoal by65536
+    \ifnum\sbfillgoal<1 \sbfillgoal=1 \fi
+    \sbfillpct=\sbfilltotal
+    \multiply\sbfillpct by100
+    \divide\sbfillpct by\sbfillgoal
+    \ifnum\sbfillpct>100 \sbfillpct=100 \fi
+  \fi
+  \typeout{SB-FILL:\the\sbfillpct}%
+}
+"""
+
+
+def inject_fill_probe(tex):
+    r"""把统计填充比例的探针插到\end{document}之前。源码里没有\end{document}时原样返回"""
+    idx = tex.rfind(r"\end{document}")
+    if idx < 0:
+        return tex
+    return tex[:idx] + FILL_PROBE + tex[idx:]
+
+
+def parse_fill(text):
+    """从编译日志里取最后一页内容占页面高度的比例（0到1）。每遍编译各打一条，取最后一条"""
+    vals = re.findall(r"SB-FILL:(\d+)", text)
+    if not vals:
+        return None
     try:
-        import pymupdf
-        doc = pymupdf.open(str(pdf))
-        pg = doc[doc.page_count - 1]
-        ys = [b[3] for b in pg.get_text("blocks") if b[4].strip()]
-        h = pg.rect.height
-        doc.close()
-        return round(max(ys) / h, 2) if ys else 0.0
-    except Exception:  # noqa: BLE001
+        return round(min(max(int(vals[-1]), 0), 100) / 100, 2)
+    except ValueError:
         return None
 
 
@@ -201,7 +231,7 @@ def main():
     ap.add_argument("tex", help="tex源文件（UTF-8）")
     ap.add_argument("-o", "--output", help="输出PDF路径；默认与tex同名，--fill时加“_填空版”后缀；同名PDF会被覆盖")
     ap.add_argument("--fill", action="store_true", help="编译填空版（\\kw{答案}变成下划线）")
-    ap.add_argument("--max-pages", type=int, help="页数上限；超页时自动缩小字号、行距和页边距")
+    ap.add_argument("--max-pages", type=int, help="页数上限；超页时不自动缩放字号，直接返回overflow")
     ap.add_argument("--keep", action="store_true", help="保留临时编译目录（排查用）")
     args = ap.parse_args()
 
@@ -228,45 +258,33 @@ def main():
     work = Path(tempfile.mkdtemp(prefix="sbtex_"))  # 临时目录用ASCII路径，避开中文和空格路径的麻烦
     # fontset=windows换成当前平台的字体集；Windows上原样不动
     src_text = src_text.replace("fontset=windows", f"fontset={FONTSET}")
+    src_text = inject_fill_probe(src_text)
     (work / "main.tex").write_text(src_text, encoding="utf-8")
-
-    attempts = [(None, None)] + [(f"{s}pt", (s, l, m)) for s, l, m in LADDER]
-    if args.max_pages is None:
-        attempts = attempts[:1]
 
     result = {"status": "error", "tex": str(src), "variant": "填空版" if args.fill else "正常版"}
     code = 1
     try:
-        for label, sc in attempts:
-            defs = base_defs
-            if sc:
-                defs += rf"\def\SBSIZE{{{sc[0]}}}\def\SBLEAD{{{sc[1]}}}\def\SBMARGIN{{{sc[2]}}}"
-            log(f"编译{'（字号' + label + '）' if label else ''}……")
-            text, errors = build(engine, miktex, work, defs)
-            if errors:
-                result.update(status="error", errors=errors, hints=hints_for(errors),
-                              message="编译失败：按errors里的行号改tex，改完重新编译")
-                break
+        log("编译……")
+        text, errors = build(engine, miktex, work, base_defs)
+        if errors:
+            result.update(status="error", errors=errors, hints=hints_for(errors),
+                          message="编译失败：按errors里的行号改tex，改完重新编译")
+        else:
             pages = page_count(text)
-            result.update(pages=pages, warnings=parse_warnings(text),
-                          scale=({"size_pt": sc[0], "leading_pt": sc[1], "margin_mm": sc[2]} if sc else None))
+            result.update(pages=pages, warnings=parse_warnings(text))
             if args.max_pages is None or (pages is not None and pages <= args.max_pages):
                 out.parent.mkdir(parents=True, exist_ok=True)
                 try:
                     shutil.copyfile(work / "out.pdf", out)
                 except PermissionError:
                     result.update(status="error", message=f"输出文件被占用，请先关闭它：{out}")
-                    break
-                result.update(status="ok", pdf=str(out), last_page_fill=last_page_fill(out))
-                result.pop("errors", None)
-                if sc and sc[0] < MIN_READABLE:
-                    result["warnings"].append(f"为了不超过{args.max_pages}页，字号缩到了{sc[0]}pt，打印后可能难以辨认；"
-                                              "建议删掉低权重内容再编译")
-                code = 0
-                break
-        else:
-            result.update(status="overflow", message=f"缩到最小字号（{LADDER[-1][0]}pt）仍有{result.get('pages')}页，"
-                          f"超过上限{args.max_pages}页：需要删减内容（先删低权重的点）")
+                else:
+                    result.update(status="ok", pdf=str(out), last_page_fill=parse_fill(text))
+                    result.pop("errors", None)
+                    code = 0
+            else:
+                result.update(status="overflow",
+                              message=f"共{pages}页，超过上限{args.max_pages}页：不自动缩放字号，请删减内容（先删低权重的点）后重新编译")
     except BuildTimeout as e:
         result.update(status="error", message=str(e))
     finally:

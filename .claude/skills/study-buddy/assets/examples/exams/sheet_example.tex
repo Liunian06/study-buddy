@@ -1,9 +1,9 @@
 % 小抄示例（微观经济学，只能带一张A4）。编译：python scripts/compile_tex.py sheet_example.tex --max-pages 1
 \documentclass[a4paper,fontset=windows]{ctexart}
-\ifdefined\SBSIZE\else\def\SBSIZE{9}\fi
-\ifdefined\SBLEAD\else\def\SBLEAD{10.8}\fi
-\ifdefined\SBMARGIN\else\def\SBMARGIN{10}\fi
-\usepackage[margin=\SBMARGIN mm]{geometry}
+\ifdefined\SBSIZE\else\def\SBSIZE{5}\fi
+\ifdefined\SBLEAD\else\def\SBLEAD{5}\fi
+\ifdefined\SBMARGIN\else\def\SBMARGIN{5}\fi
+\usepackage[landscape,margin=\SBMARGIN mm]{geometry}
 \usepackage{amsmath,amssymb,enumitem,multicol,booktabs,xcolor}
 \makeatletter
 \renewcommand\normalsize{\@setfontsize\normalsize{\SBSIZE}{\SBLEAD}%
@@ -16,17 +16,19 @@
 \pagestyle{empty}
 \setlength{\parindent}{0pt}
 \setlength{\parskip}{1pt}
-\setlength{\columnsep}{5pt}
+\setlength{\columnsep}{4pt}
 \setlength{\columnseprule}{0.2pt}
 \setlength{\multicolsep}{2pt}
-\setlist{nosep,leftmargin=1.1em,label=\textbullet}
+\setlist{nosep,leftmargin=*,labelsep=0.3em,label=\textbullet}
 \newlength{\sbw}
 \newcommand{\kw}[1]{\ifdefined\SBFILL\settowidth{\sbw}{#1}\underline{\hspace*{\dimexpr\sbw+0.6em\relax}}\else\textbf{#1}\fi}
-\newcommand{\hd}[1]{\par\vspace{2pt}\textbf{【#1】}}
+\newcommand{\hd}[1]{\par\vspace{1.5pt}\textbf{【#1】}}
+\newcommand{\hl}[2]{{\setlength{\fboxsep}{0.5pt}\colorbox{#1}{#2}}}
+\newcommand{\bx}[4][0.4pt]{{\setlength{\fboxrule}{#1}\setlength{\fboxsep}{0.8pt}\fcolorbox{#2}{#3}{#4}}}
 
 \begin{document}
-{\bfseries 微观经济学　2027-01-08}\hfill{\color{gray}A4一页}
-\begin{multicols}{3}
+{\bfseries 微观经济学　2027-01-08}\hfill{\color{gray}A4横版一页}
+\begin{multicols}{7}
 \hd{需求与供给}
 \begin{itemize}
 \item \kw{需求定律}：价格升，需求量降；\kw{供给定律}：价格升，供给量升
