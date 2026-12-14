@@ -2,6 +2,12 @@
 
 study-buddy的版本记录。版本号规则：主版本.次版本.修订号。
 
+## [3.15.1] - 2026-12-14
+
+### 变更
+
+- 更新反馈群二维码：文件从`assets/qrcode/group.jpg`换为`assets/qrcode/group.png`，有效期更新至`2026-12-21`，同步更新`README.md`、`SKILL.md`与`references/community.md`中的引用
+
 ## [3.15.0] - 2026-12-14
 
 ### 变更
