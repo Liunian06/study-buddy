@@ -113,6 +113,8 @@ def parse_errors(text):
         if not m:
             continue
         msg = m.group(2).strip()
+        if msg.startswith("ignored error:"):
+            continue
         line = int(m.group(1)) if m.group(1) else None
         ctx = ""
         for nxt in lines[i + 1:i + 8]:

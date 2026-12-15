@@ -68,7 +68,7 @@
 | `<课程名>_<考试名>_考试范围.md` | 交付：考试范围、依据来源、考点权重、待确认项，模板见[exam-scope.template.md](../assets/templates/exam-scope.template.md) | 阶段复习 |
 | `<课程名>_<考试名>_复习计划.md` | 交付：阶段复习的计划、知识点与掌握度、最小记忆包、交付物、执行记录，模板见[review-plan.template.md](../assets/templates/review-plan.template.md) | 阶段复习；考试提纲回写其中的交付物和知识点表 |
 | `<课程名>_<考试名>_速通计划.md` | 交付：考前3天内的速通安排，模板见[cram-plan.template.md](../assets/templates/cram-plan.template.md) | 期末速通 |
-| `考试提纲/` | 交付：开卷提纲、小抄、教材查阅指南、闭卷背诵稿，每份有tex源文件和编译好的PDF，闭卷另有`_填空版.pdf`。文件命名`<课程名>_<考试名>_<形式>.tex`，形式取开卷提纲、小抄、教材查阅指南、闭卷背诵稿之一。规则变了或要重做时另存为`-2`，不覆盖已交付的 | 考试提纲；写完回写同目录复习计划的交付物表 |
+| `考试提纲/` | 交付：教材对照提纲、开卷提纲、小抄、教材查阅指南、闭卷背诵稿，每份有tex源文件和编译好的PDF，闭卷另有`_填空版.pdf`。文件命名`<课程名>_<考试名>_<形式>.tex`，形式取教材对照提纲、开卷提纲、小抄、教材查阅指南、闭卷背诵稿之一。规则变了或要重做时另存为`-2`，不覆盖已交付的 | 考试提纲；写完回写同目录复习计划的交付物表 |
 | `模拟卷/` | 交付：诊断卷、检验卷、完整卷的三件套，命名`第NN套_<类型>_模拟卷.md`、`第NN套_<类型>_答题卡.md`、`第NN套_<类型>_批改记录.md`，类型取诊断、检验、完整。套数不设上限，用户需要就继续出。模板见[simulation-paper.template.md](../assets/templates/simulation-paper.template.md)、[answer-sheet.template.md](../assets/templates/answer-sheet.template.md)、[grading-sheet.template.md](../assets/templates/grading-sheet.template.md) | 阶段复习、期末速通 |
 
 - 小测没有正式名称时，子目录用`小测_<YYYY-MM-DD>`（考试或测验的日期）；用户说“叫第一次小测”这类名字时直接用用户给的名字

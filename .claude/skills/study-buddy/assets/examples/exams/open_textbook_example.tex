@@ -1,0 +1,120 @@
+% 教材对照提纲示例（微观经济学，全开卷可带任意纸质材料）。关键词、页码和题号为示意，出处页码是虚构的
+\documentclass[a4paper,fontset=windows]{ctexart}
+\ifdefined\SBSIZE\else\def\SBSIZE{10}\fi
+\ifdefined\SBLEAD\else\def\SBLEAD{14}\fi
+\ifdefined\SBMARGIN\else\def\SBMARGIN{15}\fi
+\usepackage[margin=\SBMARGIN mm]{geometry}
+\usepackage{amsmath,amssymb,enumitem,booktabs,longtable,xcolor}
+\usepackage{needspace}
+\usepackage[hidelinks,unicode]{hyperref}
+\makeatletter
+\renewcommand\normalsize{\@setfontsize\normalsize{\SBSIZE}{\SBLEAD}%
+  \abovedisplayskip 4\p@ \@plus2\p@ \@minus2\p@
+  \belowdisplayskip \abovedisplayskip
+  \abovedisplayshortskip 2\p@ \@plus1\p@
+  \belowdisplayshortskip 2\p@ \@plus1\p@
+  \let\@listi\@listI}
+\makeatother
+\normalsize
+\pagestyle{plain}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{3pt}
+\setlist{nosep,leftmargin=1.4em}
+\ctexset{section={number=\arabic{section},name={,},aftername=\hspace{0.6em},format=\Large\bfseries,beforeskip=14pt,afterskip=6pt}}
+\newlength{\sbw}
+\newcommand{\kw}[1]{\ifdefined\SBFILL\settowidth{\sbw}{#1}\underline{\hspace*{\dimexpr\sbw+0.6em\relax}}\else\textbf{#1}\fi}
+\newcommand{\hl}[2]{{\setlength{\fboxsep}{0.5pt}\colorbox{#1}{#2}}}
+\newcommand{\bx}[4][0.4pt]{{\setlength{\fboxrule}{#1}\setlength{\fboxsep}{0.8pt}\fcolorbox{#2}{#3}{#4}}}
+\newcommand{\idx}[1]{\needspace{8\baselineskip}\section*{#1}\addcontentsline{toc}{section}{#1}}
+
+\begin{document}
+\begin{center}
+{\LARGE\bfseries 微观经济学　教材对照提纲}
+\end{center}
+\setcounter{tocdepth}{2}
+\tableofcontents
+
+\idx{关键词-教材索引}
+\begin{longtable}{@{}p{0.58\linewidth}p{0.15\linewidth}p{0.15\linewidth}@{}}
+\toprule
+关键词 & 教材页码 & 押题题号 \\
+\midrule
+\endhead
+需求定律 & p.68 & \ref{q:1}、\ref{q:2} \\
+供给定律 & p.72 & \ref{q:3}、\ref{q:4} \\
+需求价格弹性 & p.94 & \ref{q:5}、\ref{q:6}、\ref{q:7} \\
+总收益 & p.96 & \ref{q:7}、\ref{q:8} \\
+消费者剩余 & p.135 & \ref{q:9}、\ref{q:10} \\
+\bottomrule
+\end{longtable}
+
+\idx{押题与答案}
+\begin{enumerate}[label=\textbf{\arabic*.},ref=\arabic*,leftmargin=2.2em,itemsep=4pt]
+\item 某品牌新能源汽车官方降价后销量大增，有人据此认为“降价扩大了市场需求，使需求曲线向右移动”。请评析这一说法，并说明何种政策冲击才会真正移动需求曲线。\label{q:1}
+\begin{itemize}
+\item \hl{yellow!35}{\textbf{核心误区}}（p.69）：混淆了“需求量变动”与“需求变动”。
+\item \textcolor{blue!75!black}{\textbf{在其他条件不变的情况下，一种物品的价格上升，对该物品的需求量减少；价格下降，需求量增加。}}（p.68）：官方降价属于商品自身价格变动，只引起消费者沿既有需求曲线向右下方移动，曲线本身不移动。
+\item \textcolor{blue!75!black}{\textbf{任何改变在既定价格下买者愿意购买数量的因素，都会使需求曲线移动。}}（p.69）：如新能源购置税减免、居民收入上升或燃油车大幅涨价（替代品价格变动），才会使需求曲线整体右移。
+\end{itemize}
+
+\item 现实中某些奢侈品或名牌包在提价后销量不降反升，这是否推翻了需求定律？请从“其他条件不变”的假设边界展开分析。\label{q:2}
+\begin{itemize}
+\item \hl{cyan!25}{\textbf{前提边界}}（p.68）：需求定律成立的严格前提是“其他条件不变（ceteris paribus）”，不能把多因素同时变动误当成反例。
+\item \textcolor{blue!75!black}{\textbf{预期、偏好以及收入的变化会使整条需求曲线发生移动。}}（p.70）：奢侈品提价往往伴随品牌溢价预期或炫耀性偏好上升，使需求曲线大幅右移，其增幅盖过了沿曲线向左上方移动的价格效应。
+\item \hl{green!25}{\textbf{结论}}（p.70）：观测到的“价升量增”是不同需求曲线间新旧均衡点的连线，并未否定单条需求曲线向右下方倾斜的规律。
+\end{itemize}
+
+\item 某地遭遇极端洪涝导致芯片原料大幅涨价，同时自动化封装技术取得突破降低了人工成本。请用供求模型分析芯片市场均衡价格和均衡数量的变化方向及不确定性。\label{q:3}
+\begin{itemize}
+\item \textcolor{blue!75!black}{\textbf{投入品价格上升会使生产利润减少，导致供给减少、供给曲线向左移动；技术进步降低了企业成本，使供给曲线向右移动。}}（p.74）：两股冲击对供给曲线施加相反方向的力。
+\item \hl{yellow!35}{\textbf{分类讨论}}（p.78）：若原料涨价效应大于技术进步，供给净左移，$P^*\uparrow,Q^*\downarrow$；若技术进步效应更大，供给净右移，$P^*\downarrow,Q^*\uparrow$；方向取决于两者相对幅度。
+\end{itemize}
+
+\item 政府为扶持新能源汽车产业，同时对车企发放单车生产补贴并放宽消费者购车限号。请结合供求双侧移动，分析均衡产量与均衡价格的变动结果。\label{q:4}
+\begin{itemize}
+\item \textcolor{blue!75!black}{\textbf{供给增加使供给曲线向右移动，需求增加使需求曲线向右移动。}}（p.77）：生产补贴压低边际成本推动供给右移，放宽限号扩大潜在买方推动需求右移。
+\item \hl{green!25}{\textbf{确定与不确定项}}（p.79）：均衡数量$Q^*$必然上升；但需求右移推高价格、供给右移压低价格，最终均衡价格$P^*$的升降取决于需求与供给曲线移动幅度的相对大小。
+\end{itemize}
+
+\item 某城市地铁计划通过提高票价弥补运营亏损。请结合影响需求价格弹性的因素，分别评估该提价方案在“短期（1个月内）”与“长期（3年以上）”对客流量和票务总收入的不同影响。\label{q:5}
+\begin{itemize}
+\item \textcolor{blue!75!black}{\textbf{相近替代品的可获得性、必需品与奢侈品、市场的定义以及时间范围决定了需求价格弹性。}}（p.95）：时间越长，消费者调整行为的空间越大，需求越富有弹性。
+\item \hl{yellow!35}{\textbf{短期效应}}（p.95–96）：通勤者难以迅速换房或购车，替代品有限，短期需求缺乏弹性（$E_d<1$），提价使客流降幅小于票价涨幅，总收入上升。
+\item \hl{cyan!25}{\textbf{长期效应}}（p.95–96）：长期内乘客可转向公交、拼车、电动车或迁居，弹性增大；若转为富有弹性（$E_d>1$），提价反而导致客流大幅流失、总收入下降。
+\end{itemize}
+
+\item 同样是提高税率，为什么对“所有品牌香烟整体征税”与仅对“某一特定品牌香烟征税”所带来的销量萎缩程度截然不同？请从市场定义与替代品维度阐释。\label{q:6}
+\begin{itemize}
+\item \textcolor{blue!75!black}{\textbf{狭义定义的市场往往比广义定义的市场需求弹性更大，因为狭义定义的物品更容易找到相近替代品。}}（p.95）：单一品牌香烟属于狭义市场，其他品牌可近乎完全替代，需求高度富有弹性，单独加税会导致该品牌销量断崖式下滑。
+\item \hl{green!25}{\textbf{广义市场}}（p.95）：全行业香烟整体加税面对的是成瘾性消费且缺乏相近替代品，整体需求缺乏弹性，销量降幅远小于单一品牌。
+\end{itemize}
+
+\item 某互联网平台将年度会员费上调20\%后，付费用户量下降了30\%。请定量测算需求价格弹性，判断该定价决策是否实现了增收目标，并给出后续调价方向建议。\label{q:7}
+\begin{itemize}
+\item \hl{cyan!25}{\textbf{弹性测算}}（p.94）：$E_d=\left|\dfrac{\Delta Q/Q}{\Delta P/P}\right|=\dfrac{30\%}{20\%}=1.5>1$，属于富有弹性。
+\item \textcolor{blue!75!black}{\textbf{当需求富有弹性时，价格与总收益向相反方向变动。}}（p.96）：总收益$TR=P\times Q$，涨价20\%引发更大比例的用户流失，实际总收益下降（$1.2\times0.7=0.84$，降幅16\%），未达增收目标。
+\item \hl{yellow!35}{\textbf{调价建议}}（p.96）：在富有弹性区间应适度降价或推出分层套餐以扩大销量，薄利多销提升总收益。
+\end{itemize}
+
+\item 农业科技推广使粮食大丰收，却往往引发“谷贱伤农”，反而降低了农民总收入；但同样是技术进步，智能手机降价却大幅做大了厂商总营收。请用需求价格弹性与总收益的关系对比解释这两种截然相反的结局。\label{q:8}
+\begin{itemize}
+\item \textcolor{blue!75!black}{\textbf{当需求缺乏弹性时，价格与总收益向相同方向变动；当需求富有弹性时，价格与总收益向相反方向变动。}}（p.96）：两条市场的技术进步都使供给曲线右移、市场价格下降。
+\item \hl{yellow!35}{\textbf{粮食市场}}（p.97）：粮食为生活必需品，需求缺乏弹性（$E_d<1$），丰收致粮价暴跌而销量仅微增，总收益$TR$减少，形成“谷贱伤农”。
+\item \hl{green!25}{\textbf{智能手机市场}}（p.96）：手机替代品与换代弹性高，需求富有弹性（$E_d>1$），技术降本拉低售价后销量爆发式增长，销量增幅远超降价幅度，总收益大幅扩张。
+\end{itemize}
+
+\item 有人认为“商品降价后，消费者剩余的增加仅仅来自于原本就在购买的老买家省下的钱”。请结合需求曲线与几何面积拆解，指出该观点的片面之处。\label{q:9}
+\begin{itemize}
+\item \textcolor{blue!75!black}{\textbf{消费者剩余是买者愿意为一种物品支付的量减去其为此实际支付的量，在图形上等于需求曲线以下和价格线以上的面积。}}（p.135–136）：价格下降时，该面积扩大包含两块独立增量。
+\item \hl{cyan!25}{\textbf{第一部分（老买家）}}（p.137）：原购买量$Q_1$对应的矩形面积$(P_1-P_2)Q_1$，即既有买家支付更低价格省下的支出。
+\item \hl{yellow!35}{\textbf{第二部分（新买家）}}（p.137）：因降价而新进入市场的买家贡献的三角形面积$\dfrac{1}{2}(P_1-P_2)(Q_2-Q_1)$，题干忽略了这一部分新增社会福利。
+\end{itemize}
+
+\item 已知某商品线性需求曲线为$P=20-Q$，市场价格因技术进步由10降至8。请分别计算降价前后的消费者剩余、总增量，并将增量精确拆分为“既有买者获益”与“新进入买者获益”两部分。\label{q:10}
+\begin{itemize}
+\item \hl{yellow!35}{\textbf{降价前后}}（p.136）：纵轴截距$P_{\max}=20$，线性需求下$CS=\dfrac{1}{2}(P_{\max}-P)Q$。$P_1=10$时$Q_1=10,CS_1=50$；$P_2=8$时$Q_2=12,CS_2=72$，总增量$\Delta CS=22$。
+\item \hl{green!25}{\textbf{福利拆分}}（p.137）：既有买者获益为矩形面积$(10-8)\times10=20$；新进入买者获益为三角形面积$\dfrac{1}{2}\times(10-8)\times(12-10)=2$，两者之和$20+2=22$。
+\end{itemize}
+\end{enumerate}
+
+\end{document}

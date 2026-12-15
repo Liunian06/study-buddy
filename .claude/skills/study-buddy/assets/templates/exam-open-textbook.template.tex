@@ -1,0 +1,71 @@
+% 教材对照提纲模板。编译：python scripts/compile_tex.py <文件>.tex
+% 用途：可带纸质材料的开卷考试，按教材本身整理：先列关键词-教材索引表，再按关键词全面押题并紧挨着给分点答案
+% 规则：只改标题信息和正文，导言区（\begin{document}之前）不要动，不要自己加宏包和宏，不引入外部图片
+% 页码一律用教材上印的页码（书页码），不是PDF页码；【 】里是要替换的占位内容（替换时连括号一起去掉）
+% 公式外的 % & # _ $ ^ ~ { } \ 要转义，见 references/exam-notes.md
+\documentclass[a4paper,fontset=windows]{ctexart}
+\ifdefined\SBSIZE\else\def\SBSIZE{10}\fi
+\ifdefined\SBLEAD\else\def\SBLEAD{14}\fi
+\ifdefined\SBMARGIN\else\def\SBMARGIN{15}\fi
+\usepackage[margin=\SBMARGIN mm]{geometry}
+\usepackage{amsmath,amssymb,enumitem,booktabs,longtable,xcolor}
+\usepackage{needspace}
+\usepackage[hidelinks,unicode]{hyperref}
+\makeatletter
+\renewcommand\normalsize{\@setfontsize\normalsize{\SBSIZE}{\SBLEAD}%
+  \abovedisplayskip 4\p@ \@plus2\p@ \@minus2\p@
+  \belowdisplayskip \abovedisplayskip
+  \abovedisplayshortskip 2\p@ \@plus1\p@
+  \belowdisplayshortskip 2\p@ \@plus1\p@
+  \let\@listi\@listI}
+\makeatother
+\normalsize
+\pagestyle{plain}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{3pt}
+\setlist{nosep,leftmargin=1.4em}
+\ctexset{section={number=\arabic{section},name={,},aftername=\hspace{0.6em},format=\Large\bfseries,beforeskip=14pt,afterskip=6pt}}
+\newlength{\sbw}
+\newcommand{\kw}[1]{\ifdefined\SBFILL\settowidth{\sbw}{#1}\underline{\hspace*{\dimexpr\sbw+0.6em\relax}}\else\textbf{#1}\fi}
+\newcommand{\hl}[2]{{\setlength{\fboxsep}{0.5pt}\colorbox{#1}{#2}}}
+\newcommand{\bx}[4][0.4pt]{{\setlength{\fboxrule}{#1}\setlength{\fboxsep}{0.8pt}\fcolorbox{#2}{#3}{#4}}}
+\newcommand{\idx}[1]{\needspace{8\baselineskip}\section*{#1}\addcontentsline{toc}{section}{#1}}
+
+\begin{document}
+\begin{center}
+{\LARGE\bfseries 【课程名】　教材对照提纲}
+\end{center}
+\setcounter{tocdepth}{2}
+\tableofcontents
+
+% ---- 关键词-教材索引：按关键词在教材中出现的先后排列，页码写书页码，题号引用下面押题的编号 ----
+% 关键词必须完整自包含（限定语+核心词，如“马克思主义的基本立场”）；限定语回教材正文核实原表述，不根据相邻关键词推测
+% 整张索引表保持一个 longtable，跨页自动续排；不要拆成多个 tabular，不要加 \clearpage 强制分页
+\idx{关键词-教材索引}
+\begin{longtable}{@{}p{0.58\linewidth}p{0.15\linewidth}p{0.15\linewidth}@{}}
+\toprule
+关键词 & 教材页码 & 押题题号 \\
+\midrule
+\endhead
+【完整关键词，如：马克思主义的基本立场】 & 【p.〇】 & \ref{q:1}、\ref{q:2} \\
+\bottomrule
+\end{longtable}
+
+% ---- 押题与答案：针对每个关键词，参考往年真题从多个维度拆开出题，一个关键词对应多个题号 ----
+% 押题质量要求：不在题干后加“（简答）”“（辨析）”等无意义标签；避开纯“是什么”的浅层定义题，重点出深层机理、条件边界、易混辨析、结合现实材料/案例分析、跨概念联动与计算推导等贴合开卷难度的深题
+% 一题一答紧挨着排，答案忠于教材原文并标（p.页码）；长段落答案：每段中心句原文照抄并高亮+（p.页码），后面大段解释简短概括
+% 彩打可用多色文字/底色，黑白打印只用加粗、浅灰底色和黑框
+\idx{押题与答案}
+\begin{enumerate}[label=\textbf{\arabic*.},ref=\arabic*,leftmargin=2.2em,itemsep=4pt]
+\item 【围绕该关键词维度一的深度考题，不加题型标签，如结合材料/情境分析机理或条件边界】\label{q:1}
+\begin{itemize}
+\item \textcolor{blue!75!black}{\textbf{【教材中心句原文照抄】}}（p.〇）：【对本段其余展开解释的简短概括】
+\item \hl{yellow!35}{\textbf{【短关键词原文】}}（p.〇）：【要点、推导或结合材料的分析步骤】
+\end{itemize}
+\item 【围绕该关键词维度二的深度考题，不加题型标签，如辨析常见误区、跨概念联动或定量计算】\label{q:2}
+\begin{itemize}
+\item \textcolor{blue!75!black}{\textbf{【教材中心句原文照抄】}}（p.〇）：【对本段其余展开解释的简短概括】
+\end{itemize}
+\end{enumerate}
+
+\end{document}
