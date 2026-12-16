@@ -125,7 +125,7 @@ python3 -c "import pymupdf, requests, docx, pptx, markdown_it, PIL; print('ok')"
 | `download.max_reocr_failures` | 连续这么多页单页补OCR后图片仍下载失败，就停止补OCR，默认3。这种情况多半是网络问题而不是链接过期，继续补只会白白消耗额度 |
 
 - 图片转写用的固定指令在[vlm-image.md](../assets/prompts/vlm-image.md)，由脚本直接读取；想调整转写风格时改这个文件
-- agent不会询问key，也不读取或复述它（包括`vlm.api_key`、`paddle.api_key`和`mineru.api_key`）；脚本的日志和输出里不出现key
+- agent不会询问key，也不读取`config.json`或复述任何key（包括`vlm.api_key`、`paddle.api_key`、`oxr.api_key`和`mineru.api_key`）；脚本的日志和输出里不出现key
 - `vlm.api_key`、`paddle.api_key`和`mineru.api_key`以明文保存。工作目录如果处在网盘同步的文件夹里，key会随文件一起同步；用户要避免时，把数据目录放到不同步的位置，或用`--data-dir`指向别处
 - 课件会上传到OXR，图片会发给用户在`vlm`里配置的服务商。用户已同意，学习资料按无隐私要求处理
 
@@ -212,8 +212,8 @@ python3 -c "import pymupdf, requests, docx, pptx, markdown_it, PIL; print('ok')"
 | LibreOffice转换超时或没生成PDF | 首次启动慢，或文件损坏、有密码。再试一次；仍失败就用Office/WPS或手动另存为PDF |
 | OXR返回415 | 文件类型不被接受。脚本已先把Office文件转成PDF；仍出现时检查文件是否损坏 |
 | OXR超时、5xx或429 | 免费接口不稳定，同一时间只处理一个任务。脚本遇到429会等30秒再试；仍失败时稍后重新运行，只会重试失败的块 |
-| Paddle报401或403 | key无效，或今日免费额度用完。检查`paddle.api_key`；额度用完等次日0点后重新运行 |
-| 用`--engine paddle`提示需要key | 到 https://aistudio.baidu.com/paddleocr 申请，填进`config.json`的`paddle.api_key` |
-| 摘要里图片全是“未转写” | 还没配置VLM，或配置的服务不支持图片输入；填好`config.json`后重新运行 |
-| 图片转写部分失败 | 重新运行即可，只重试失败的图；持续失败检查`vlm.model`是否支持图片输入 |
+| Paddle报401或403 | key无效，或今日免费额度用完。请用户自行打开`config.json`核对`paddle.api_key`（agent不要读取`config.json`）；额度用完等次日0点后重新运行 |
+| 用`--engine paddle`提示需要key | 到 https://aistudio.baidu.com/paddleocr 申请，由用户自行填进`config.json`的`paddle.api_key` |
+| 摘要里图片全是“未转写” | 还没配置VLM，或配置的服务不支持图片输入；由用户自行填好`config.json`后重新运行 |
+| 图片转写部分失败 | 重新运行即可，只重试失败的图；持续失败请用户自行打开`config.json`核对`vlm.model`是否支持图片输入（agent不要读取`config.json`） |
 | 路径里有空格或中文 | 脚本支持；讲义里的图片路径中资料名的空格会换成下划线 |
