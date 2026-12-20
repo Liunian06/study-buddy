@@ -14,21 +14,39 @@
 
 ## 步骤
 
-1. 拆要求：按[presentation.md](../references/presentation.md)提取时长、页数、必须包含的内容和评分维度，得到要求清单；问用户这次提交用什么语言，见[deliverables.md](../references/deliverables.md)
-2. 分模式：个人直接进入下一步。小组先按[group-work.md](../references/group-work.md)出分工表，用户确认自己负责的部分之前，不往下做
-3. 搭结构：按[presentation.md](../references/presentation.md)定核心信息，排引言、主体、结论，估页数。小组只展开用户负责的部分，写好前后衔接
-4. 写内容：套用[presentation.template.md](../assets/templates/presentation.template.md)逐页写大纲和口语化讲稿；需要图表时按[deliverables.md](../references/deliverables.md)由agent构建
-5. 预演Q&A：预判5–8个可能被问到的问题，各写一段简答
-6. 自查：套用[submission-check.template.md](../assets/templates/submission-check.template.md)，对照要求清单和评分维度逐项检查，不通过先修正
-7. 翻译（提交语言不是中文时）：按[deliverables.md](../references/deliverables.md)把定稿翻译成提交语言，重新核对讲稿时长
-8. 生成pptx：以最终语言的Markdown为底稿，运行`python scripts/build_pptx.py <底稿>`，检查页数、标题、备注栏和图片；脚本只排版，不套模板，用默认主题
+1. 定位与拆要求：先确定课程、Pre类型（个人短Pre/个人正式Pre/小组Pre或用户指定名称）和展示日期（未定时暂用创建当天），并核对`课程信息.md`考核表，表里没有就补记一条。按`演示文稿/<前缀>/`定位子目录（`<前缀> = <课程名>_<Pre类型>_<YYYY-MM-DD>`）：
+   - 子目录已存在时直接读入已有`<前缀>_Pre信息.md`、`<前缀>_分工表.md`（如有）和最新底稿续做，不重复新建
+   - 子目录不存在时新建子目录及`媒体/`，套用[pre-info.template.md](../assets/templates/pre-info.template.md)创建`<前缀>_Pre信息.md`；旧版平铺文件原地兼容，不强迁
+   - 按[presentation.md](../references/presentation.md)提取时长、页数、必须包含的内容和评分维度，得到要求清单，并问用户这次提交用什么语言（见[deliverables.md](../references/deliverables.md)），原地写入`<前缀>_Pre信息.md`
+2. 分模式：个人模式直接进入下一步。小组模式先按[group-work.md](../references/group-work.md)在子目录内建`<前缀>_分工表.md`并持续原地更新；用户确认自己负责的部分之前，不往下做
+3. 搭结构：按[presentation.md](../references/presentation.md)定核心信息，排引言、主体、结论，估页数。个人短Pre可压缩结构；小组只展开用户负责的部分，写好前后衔接
+4. 写内容：套用[presentation.template.md](../assets/templates/presentation.template.md)逐页写大纲、口语化讲稿和媒体引用，存为`<前缀>_底稿_v1.md`（后续每次实质修改递增版本号为`_v2.md`、`_v3.md`…，同步更新`Pre信息.md`的版本与交付物表）。需要图表、配图或音视频等素材时按[deliverables.md](../references/deliverables.md)放入子目录`媒体/`，底稿内用相对路径`媒体/...`引用
+5. 预演Q&A：按场景预判可能被问到的问题（正式Pre和小组Pre通常5–8个，个人短Pre可精简至2–3个或跳过），各写一段简答
+6. 自查：套用[submission-check.template.md](../assets/templates/submission-check.template.md)，对照`<前缀>_Pre信息.md`里的要求清单和评分维度逐项检查；小组模式另做[group-work.md](../references/group-work.md)的衔接与整合检查，不通过先修正
+7. 翻译（提交语言不是中文时）：按[deliverables.md](../references/deliverables.md)把当前版本定稿翻译成提交语言，存为`<前缀>_底稿_v<n>.<语言代码>.md`，重新核对讲稿时长
+8. 生成pptx：不要依赖固定Python解析脚本或`python-pptx`硬套单一版式。由agent使用自身原生能力，基于最终语言底稿和`媒体/`素材直接设计并生成视觉美观、版式多样的`<前缀>_v<n>.pptx`（非中文提交为`<前缀>_v<n>.<语言代码>.pptx`），保留每页演讲者备注栏讲稿并嵌入所需媒体。生成后检查页数、标题、备注栏、排版和媒体播放/显示，并回写`Pre信息.md`的当前状态和版本交付物表
+
+## Pre类型怎么区分
+
+| Pre类型 | 适用场景 | 步骤深浅 |
+|---|---|---|
+| 个人短Pre/课堂小展示 | 3–5分钟课堂发言、读后分享、临时小汇报 | 跳过第2步分工表；第3步简化为“观点+1–2个论据+小结”；第5步Q&A精简为2–3个或按需跳过 |
+| 个人正式Pre | 课程大作业、期中/期末个人展示 | 跳过第2步分工表，完整走完其余步骤 |
+| 小组Pre | 多人合作展示 | 完整走完八步；第2步必须先确认`<前缀>_分工表.md`，第3–4步只展开用户负责部分并写好前后衔接，第6步增加衔接与整合检查 |
 
 ## 产出
 
-- `演示文稿/<YYYY-MM-DD>_<题目>.md`（中文底稿），提交语言不是中文时另有`.<语言代码>.md`
-- 同名`.pptx`、`_图表/`里的图表图片
-- 小组模式另有分工表
+所有本次Pre产物集中在`演示文稿/<前缀>/`子目录下（`<前缀> = <课程名>_<Pre类型>_<YYYY-MM-DD>`）：
+
+- `<前缀>_Pre信息.md`（状态文件，原地增量更新）
+- `<前缀>_分工表.md`（仅小组模式，状态文件，原地增量更新）
+- `<前缀>_底稿_v1.md`、`_v2.md`…（中文底稿，修改递增版本号）；提交语言不是中文时另有`<前缀>_底稿_v<n>.<语言代码>.md`
+- `<前缀>_v<n>.pptx`（非中文提交为`<前缀>_v<n>.<语言代码>.pptx`）
+- `媒体/`里的图表、配图、音视频等素材
+
+旧版直接平铺在`演示文稿/`下的文件保持原地兼容，不强制迁移。
 
 ## 分支
 
-- 用户要自己调整样式、套学校模板：脚本不处理，生成后由用户在PowerPoint里调整
+- 用户中途回来修改内容：先读入该Pre子目录的`Pre信息.md`和最新底稿，在递增的新版本底稿上改动，再同步翻译（如需）和重新生成对应版本的`.pptx`
+- 用户要套用学校或团队指定模板：以用户提供的模板和视觉要求为基准，由agent原生能力直接设计与生成`.pptx`；必要时提醒用户在PowerPoint中微调细节

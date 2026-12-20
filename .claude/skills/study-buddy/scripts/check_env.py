@@ -55,7 +55,6 @@ def main():
     pip = "python -m pip" if IS_WINDOWS else "python3 -m pip"
 
     missing = [pkg for mod, pkg in REQUIRED.items() if not has_module(mod)]
-    pptx_lib = has_module("pptx")
     pywin32 = IS_WINDOWS and has_module("win32com")
     office = office_installed()
     wps = wps_registered()
@@ -75,7 +74,6 @@ def main():
         "ppt_to_pdf": bool(com_ppt or wps_ppt or soffice),
         "doc_to_pdf": bool(com_word or wps_word or soffice),
         "docx_to_pdf": bool(com_word or wps_word or soffice),
-        "build_pptx": bool(com_ppt or pptx_lib),
         "exam_notes_pdf": bool(xelatex),
     }
     optional_missing = []
@@ -86,11 +84,8 @@ def main():
         optional_missing.append({"item": "LibreOffice（或Windows上的Office/WPS加pywin32）",
                                  "affects": "转换PPT、DOC、导出PDF（pdf、docx格式的资料不受影响）",
                                  "install": hint})
-    if not caps["build_pptx"]:
-        optional_missing.append({"item": "python-pptx", "affects": "生成pptx",
-                                 "install": f"{pip} install python-pptx==1.0.2"})
     if IS_WINDOWS and not pywin32 and (office["powerpoint"] or office["word"] or wps["powerpoint"] or wps["word"]):
-        optional_missing.append({"item": "pywin32", "affects": "用Office/WPS COM转换和生成（没有它会改用LibreOffice和python-pptx，装上版式更接近原文件）",
+        optional_missing.append({"item": "pywin32", "affects": "用Office/WPS COM转换PPT/DOC并导出PDF（没有它会改用LibreOffice，装上版式更接近原文件）",
                                  "install": f"{pip} install pywin32==312"})
     if not caps["exam_notes_pdf"]:
         optional_missing.append({"item": "TeX（xelatex）", "affects": "编译考试提纲，只有整理提纲时才需要，到时再装",
@@ -103,7 +98,7 @@ def main():
                              if missing else None),
         "found": {"office_com": {"pywin32": pywin32, **office} if IS_WINDOWS else None,
                   "wps_com": {"pywin32": pywin32, **wps} if IS_WINDOWS else None,
-                  "libreoffice": soffice, "python_pptx": pptx_lib, "xelatex": xelatex},
+                  "libreoffice": soffice, "xelatex": xelatex},
         "capabilities": caps,
         "capabilities_source": caps_source,
         "com_provider": {"powerpoint": provider_ppt, "word": provider_word},

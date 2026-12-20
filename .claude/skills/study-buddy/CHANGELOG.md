@@ -2,6 +2,15 @@
 
 study-buddy的版本记录。版本号规则：主版本.次版本.修订号。
 
+## [3.18.0] - 2026-12-20
+
+### 变更
+
+- 演示文稿改为按次建子目录：`<课程名>_<Pre类型>_<YYYY-MM-DD>/`（日期以展示日期为准，未定用创建当天；旧版平铺文件原地兼容不强迁），子目录内包含`Pre信息.md`（状态文件，原地增量更新）、`分工表.md`（仅小组Pre，原地增量更新）、底稿/翻译稿/pptx（按`_v1`、`_v2`递增保留历史版本）及`媒体/`文件夹（存放本次Pre的图表与配图素材）
+- 按场景区分Presentation流程深浅，新增`pre-info.template.md`并更新`presentation.template.md`
+- 移除`build_pptx.py`与`python-pptx`依赖，改用Agent原生能力生成PPT
+- 同步更新`data-layout.md`、`setup.md`、`introduction.md`、`SKILL.md`、`README.md`、`CLAUDE.md`、`check_env.py`、`check_update.py`等相关说明与脚本
+
 ## [3.17.2] - 2026-12-19
 
 ### 变更

@@ -76,10 +76,10 @@ npx skills add Liunian06/study-buddy --skill study-buddy -g
 
 ```bash
 # Windows
-python -m pip install pymupdf==2.0 pywin32==312 requests python-docx==1.2.0 python-pptx==1.0.2 markdown-it-py pillow
+python -m pip install pymupdf==2.0 pywin32==312 requests python-docx==1.2.0 markdown-it-py pillow
 
 # macOS、Linux（不装 pywin32）
-python3 -m pip install pymupdf==2.0 requests python-docx==1.2.0 python-pptx==1.0.2 markdown-it-py pillow
+python3 -m pip install pymupdf==2.0 requests python-docx==1.2.0 markdown-it-py pillow
 ```
 
 3. 在 AI 编程助手里说一句“帮我初始化”，它会检查环境，在工作目录下建好 `study-buddy-data/` 并生成 `config.json`。按 setup.md 自己填好 OCR 引擎和 VLM 服务的 key，不填 VLM 也能用，只是图片不会被转写。
@@ -153,7 +153,7 @@ study-buddy/
 ├── workflows/      # 11 个工作流
 ├── references/     # 各工作流引用的操作细则
 ├── assets/         # 模板、示例、VLM 转写指令、赞赏码和反馈群二维码
-└── scripts/        # ocr_cli.py、build_pptx.py、convert_submission.py、compile_tex.py、check_update.py
+└── scripts/        # ocr_cli.py、convert_submission.py、compile_tex.py、check_update.py
 ```
 
 ### 数据目录
@@ -175,7 +175,7 @@ study-buddy-data/
     ├── 错题本.md            # 错题本
     ├── 讲义/                # 按知识点排好的讲义，第NN章_<知识点名>.md
     ├── 考试复习/            # 按考试分子目录：期中、期末、小测_<日期>，内含考试范围、复习计划、模拟卷、考试提纲
-    ├── 演示文稿/            # pre 底稿、pptx
+    ├── 演示文稿/            # 按次建子目录：Pre 信息、分工表、底稿/翻译稿/pptx（_v1/_v2）、媒体/
     ├── 论文/                # 论文底稿和提交文件
     └── 作业/                # 作业底稿和提交文件
 ```
@@ -184,7 +184,7 @@ study-buddy-data/
 
 - 默认目标是保过，不追求高分或学透；想冲高分的课可以单独设目标分
 - 考试或限时测验进行中不代答，考前复习和模拟照常帮忙
-- 转换 PPT 和 DOC、生成 pptx、导出 pdf：Windows 优先用 Office（COM 接口），没有 Office 或 COM 失败时改用 WPS COM，再退到 LibreOffice 和 python-pptx；macOS 和 Linux 直接用 LibreOffice 和 python-pptx。LibreOffice 转出的 PDF 版式与 Office 有细微差别；WPS 转 PDF 的接口和 Office 一致（文字 `ExportAsFixedFormat(路径, 17)`、演示 `SaveAs(路径, 32)`），但没有在装 WPS 的机器上实测过；macOS 和 Linux 的路径只在逻辑层面模拟验证过，欢迎反馈
+- 转换 PPT 和 DOC、导出 pdf：Windows 优先用 Office（COM 接口），没有 Office 或 COM 失败时改用 WPS COM，再退到 LibreOffice；macOS 和 Linux 直接用 LibreOffice。LibreOffice 转出的 PDF 版式与 Office 有细微差别；WPS 转 PDF 的接口和 Office 一致（文字 `ExportAsFixedFormat(路径, 17)`、演示 `SaveAs(路径, 32)`），但没有在装 WPS 的机器上实测过；macOS 和 Linux 的路径只在逻辑层面模拟验证过，欢迎反馈
 - 课件会上传到 OCR 引擎（默认百度 Paddle，需要自己申请免费 key；没有时按“Paddle key → SoMark OXR key → MinerU token → OXR 免费接口 → MinerU 免登录轻量接口”的顺序选第一个可用的，某一档失败再依次退到后面的档位，免费档位速度和效果略差），图片会发给你配置的 VLM 服务商
 
 遇到问题请在 [Issues](../../issues) 留言。
