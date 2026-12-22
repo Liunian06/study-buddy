@@ -1,6 +1,6 @@
 # 运行环境与安装
 
-本skill支持Windows、macOS和Linux。涉及Office文件的两步（`ocr_cli.py`转换PPT和DOC、`convert_submission.py`导出PDF）按平台选工具，由脚本自动判断：
+本skill支持Windows、macOS和Linux。涉及Office文件的步骤（`ocr_cli.py`转换PPT和DOC为PDF）按平台选工具，由脚本自动判断：
 
 | 平台 | 转PPT、DOC、docx为PDF |
 |---|---|
@@ -31,13 +31,13 @@ Windows上三者（Office、WPS、LibreOffice）都没有时，转换步骤报�
 Windows：
 
 ```bash
-python -m pip install pymupdf==2.0 pywin32==312 requests python-docx==1.2.0 markdown-it-py pillow
+python -m pip install pymupdf==2.0 pywin32==312 requests pillow
 ```
 
 macOS、Linux（不装`pywin32`，它只有Windows能装）：
 
 ```bash
-python3 -m pip install pymupdf==2.0 requests python-docx==1.2.0 markdown-it-py pillow
+python3 -m pip install pymupdf==2.0 requests pillow
 ```
 
 ### LibreOffice（macOS、Linux必需；Windows没有Office时需要）
@@ -76,18 +76,18 @@ sudo apt install texlive-xetex texlive-lang-chinese   # Linux
 python scripts/check_env.py      # macOS、Linux用python3
 ```
 
-输出JSON：`platform`、`python_ok`、`missing_required`（缺的必需Python包和安装命令）、`found`（找到的LibreOffice、xelatex等路径）、`capabilities`（转PPT、转DOC、导出docx、编译提纲能不能用）、`missing_optional`（缺失项、影响和安装命令）。退出码：0没有缺必需依赖，1缺必需的Python包，2Python低于3.10。Windows上没装`pywin32`不算缺必需依赖，只要有LibreOffice，转换和导出功能都能用。
+输出JSON：`platform`、`python_ok`、`missing_required`（缺的必需Python包和安装命令）、`found`（找到的LibreOffice、xelatex等路径）、`capabilities`（转PPT、转DOC、编译提纲能不能用）、`missing_optional`（缺失项、影响和安装命令）。退出码：0没有缺必需依赖，1缺必需的Python包，2Python低于3.10。Windows上没装`pywin32`不算缺必需依赖，只要有LibreOffice，转换功能都能用。
 
 也可以手动验证。Windows：
 
 ```bash
-python -c "import pymupdf, win32com.client, requests, docx, markdown_it, PIL; print('ok')"
+python -c "import pymupdf, win32com.client, requests, PIL; print('ok')"
 ```
 
 macOS、Linux：
 
 ```bash
-python3 -c "import pymupdf, requests, docx, markdown_it, PIL; print('ok')" && soffice --version
+python3 -c "import pymupdf, requests, PIL; print('ok')" && soffice --version
 ```
 
 预期输出：`ok`（macOS、Linux还有LibreOffice的版本号）。Windows上的手动命令里`win32com`缺失不代表不能用：没有`pywin32`时会改用LibreOffice，所以以`check_env.py`的`capabilities`为准。
@@ -132,7 +132,6 @@ python3 -c "import pymupdf, requests, docx, markdown_it, PIL; print('ok')" && so
 | 脚本 | 用途 | 命令 |
 |---|---|---|
 | `scripts/ocr_cli.py` | 把一个或多个文件转成带页码和图片转写的Markdown草稿 | `python scripts/ocr_cli.py <文件...> --course-dir <课程文件夹> --types material` |
-| `scripts/convert_submission.py` | 把Markdown转成docx或pdf | `python scripts/convert_submission.py <稿.md> --format docx` |
 | `scripts/compile_tex.py` | 把考试提纲的tex编译成PDF | `python scripts/compile_tex.py <文件>.tex` |
 | `scripts/check_env.py` | 检查环境，列出缺失项和安装命令（不安装） | `python scripts/check_env.py` |
 
@@ -169,10 +168,6 @@ python3 -c "import pymupdf, requests, docx, markdown_it, PIL; print('ok')" && so
   - 全部结束时一行总结
 - 资料多、耗时长时放到后台运行；助手运行期间读这几行并转告用户，见[organize-materials.md](../workflows/organize-materials.md)的第3步
 
-### convert_submission.py
-
-- `convert_submission.py`保留标题层级、粗斜体、列表、表格、代码块、引用块和图片；公式（`$$...$$`）按文本原样保留；不添加封面、页眉页脚、目录。pdf先生成docx，再导出（Windows优先Word COM，没有Word或在macOS、Linux上用LibreOffice）
-
 ### compile_tex.py的参数
 
 | 参数 | 含义 |
@@ -189,7 +184,7 @@ python3 -c "import pymupdf, requests, docx, markdown_it, PIL; print('ok')" && so
 
 ### 版本更新检测
 
-`ocr_cli.py`、`convert_submission.py`、`compile_tex.py`运行结束时，会调用`check_update.py`查询GitHub上最新的Release；有新版本时在stderr提示更新命令，同时附上本地版本之后到最新版本之间所有版本的CHANGELOG段落（按最新版本的tag从GitHub取，新的在前，最多约6000字，超出截断；取不到时只给Release链接）：检测到新版本时不自动更新，先告诉用户更新内容和更新命令，用户同意后再执行（主版本升级时额外提醒可能有不兼容的变更）。每次对话第一次用到本skill时，助手也会先运行一次`python scripts/check_update.py`。脚本按自己所在位置判断安装方式：装在用户主目录下（全局安装）提示`npx skills update study-buddy -g`；装在其他文件夹里（项目内安装）提示不带`-g`的`npx skills update study-buddy`，并写明要在哪个文件夹里运行。请求超时2秒，结果缓存（成功24小时、失败6小时）；断网、被限流等任何查询失败都不提示，不影响脚本结果。设置环境变量`STUDY_BUDDY_NO_UPDATE_CHECK=1`可关闭更新检测。
+`ocr_cli.py`、`compile_tex.py`运行结束时，会调用`check_update.py`查询GitHub上最新的Release；有新版本时在stderr提示更新命令，同时附上本地版本之后到最新版本之间所有版本的CHANGELOG段落（按最新版本的tag从GitHub取，新的在前，最多约6000字，超出截断；取不到时只给Release链接）：检测到新版本时不自动更新，先告诉用户更新内容和更新命令，用户同意后再执行（主版本升级时额外提醒可能有不兼容的变更）。每次对话第一次用到本skill时，助手也会先运行一次`python scripts/check_update.py`。脚本按自己所在位置判断安装方式：装在用户主目录下（全局安装）提示`npx skills update study-buddy -g`；装在其他文件夹里（项目内安装）提示不带`-g`的`npx skills update study-buddy`，并写明要在哪个文件夹里运行。请求超时2秒，结果缓存（成功24小时、失败6小时）；断网、被限流等任何查询失败都不提示，不影响脚本结果。设置环境变量`STUDY_BUDDY_NO_UPDATE_CHECK=1`可关闭更新检测。
 
 ## 网络与权限
 

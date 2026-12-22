@@ -15,8 +15,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from office_compat import IS_MAC, IS_WINDOWS, find_soffice, install_hint, progid_provider, wps_registered  # noqa: E402
 
 # 导入名 -> pip包名。这几个所有平台都必需
-REQUIRED = {"pymupdf": "pymupdf==2.0", "requests": "requests", "docx": "python-docx==1.2.0",
-            "markdown_it": "markdown-it-py", "PIL": "pillow"}
+REQUIRED = {"pymupdf": "pymupdf==2.0", "requests": "requests", "PIL": "pillow"}
 
 
 def has_module(name):

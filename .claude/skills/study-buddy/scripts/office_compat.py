@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Office文件转PDF的跨平台实现，供ocr_cli.py、convert_submission.py共用。
+"""Office文件转PDF的跨平台实现，供ocr_cli.py使用。
 
 选择顺序（Windows）：
 - 先用Office COM（PowerPoint、Word），排版最接近原文件

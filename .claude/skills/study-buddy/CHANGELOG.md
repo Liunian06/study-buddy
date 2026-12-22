@@ -2,6 +2,16 @@
 
 study-buddy的版本记录。版本号规则：主版本.次版本.修订号。
 
+## [3.19.0] - 2026-12-22
+
+### 变更
+
+- 课程论文与课程作业统一改为按次建子目录：`<课程名>_<类型>_<YYYY-MM-DD>/`（日期取截止日期，未定用创建当天；旧版平铺文件原地兼容不强迁），子目录内包含`论文信息.md`/`作业信息.md`（状态文件，原地增量更新）、`分工表.md`（仅小组任务，原地增量更新）、底稿/翻译稿/提交文件（按`_v1`、`_v2`递增保留历史版本）及`媒体/`文件夹；轻量习题按需省略空的`媒体/`与`分工表.md`
+- 老师/课程通用格式与提交要求统一记入`课程信息.md`
+- 移除`convert_submission.py`及`python-docx`/`markdown-it-py`依赖，改由Agent原生能力按格式要求生成提交文件
+- 新增`paper-info.template.md`、`assignment-info.template.md`，同步更新`data-layout.md`、`setup.md`、`SKILL.md`、`README.md`、`CLAUDE.md`、`check_env.py`、`check_update.py`、`office_compat.py`等相关说明与脚本
+- 移除所有浅灰、中灰、深灰底色/文字/边框与引导，更新打印标尺模板`exam-ruler.template.tex`及预编译`exam-ruler.pdf`（16色荧光笔底色、10色文字，3mm边距框改为青色，偏导示例改为深紫），黑白打印改用纯黑加粗、黑框白底与下划线，同步清理提纲与小抄模板及示例中的灰色设置
+
 ## [3.18.0] - 2026-12-20
 
 ### 变更

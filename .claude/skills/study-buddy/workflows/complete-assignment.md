@@ -10,23 +10,37 @@
 ## 输入
 
 - 作业要求（题目、案例材料、评分标准、字数或格式、交付形式），是文件时交给`ocr_cli.py`解析，类型选作业要求
-- 个人还是小组；读取该课的`讲义/`
+- 个人还是小组；读取该课的`课程信息.md`和`讲义/`
 
 ## 步骤
 
-1. 拆要求：按[assignment.md](../references/assignment.md)套用[assignment.template.md](../assets/templates/assignment.template.md)逐条列出要回答的问题、要交的东西和评分点，判断作业类型；问用户这次提交用什么语言，见[deliverables.md](../references/deliverables.md)
-2. 分模式：个人直接进入下一步。小组按[group-work.md](../references/group-work.md)出分工表，用户确认自己负责的部分之前，不往下做
-3. 按类型完成：按[assignment.md](../references/assignment.md)中该类型的做法产出；用到的理论取自`讲义/`，需要图表时按[deliverables.md](../references/deliverables.md)由agent构建
-4. 自查：套用[submission-check.template.md](../assets/templates/submission-check.template.md)，按评分点逐条核对，不通过先修正
-5. 翻译（提交语言不是中文时）：按[deliverables.md](../references/deliverables.md)把定稿翻译成提交语言，重新核对字数
-6. 转换提交格式：问用户要交什么格式，再运行[convert_submission.py](../scripts/convert_submission.py)从最终语言的Markdown转换
+1. 定位与拆要求：先确定课程、作业类型（如案例分析、Task1、报告、第2次习题、小组案例分析或用户指定名称）和截止日期（未定时暂用创建当天），核对`课程信息.md`考核表（表里没有就补记一条），同时读取`课程信息.md`里的“格式与提交要求”。按`作业/<前缀>/`定位子目录（`<前缀> = <课程名>_<作业类型>_<YYYY-MM-DD>`）：
+   - 子目录已存在时直接读入已有`<前缀>_作业信息.md`、`<前缀>_分工表.md`（如有）和最新底稿续做，不重复新建
+   - 子目录不存在时新建子目录（`媒体/`按需创建，轻量习题无媒体不建空目录），套用[assignment-info.template.md](../assets/templates/assignment-info.template.md)创建`<前缀>_作业信息.md`（轻量习题写精简版即可）；旧版平铺文件原地兼容，不强迁
+   - 按[assignment.md](../references/assignment.md)逐条列出要回答的问题、要交的东西和评分点，判断作业类型（单次要求优先于课程通用要求；新发现的课程通用格式要求回写到`课程信息.md`），并问用户这次提交用什么语言（见[deliverables.md](../references/deliverables.md)），原地写入`<前缀>_作业信息.md`
+2. 分模式：个人模式（含轻量习题）直接进入下一步。小组模式先按[group-work.md](../references/group-work.md)在子目录内建`<前缀>_分工表.md`并持续原地更新；用户确认自己负责的部分之前，不往下做
+3. 按类型完成：按[assignment.md](../references/assignment.md)中该类型的做法产出正文，套用[assignment.template.md](../assets/templates/assignment.template.md)（习题可按题号精简排版），存为`<前缀>_底稿_v1.md`（后续实质修改递增为`_v2.md`、`_v3.md`…，同步更新`<前缀>_作业信息.md`）。用到的理论取自`讲义/`，需要图表、截图或数据/代码附件时按[deliverables.md](../references/deliverables.md)放入子目录`媒体/`，底稿内用相对路径`媒体/...`引用
+4. 自查：套用[submission-check.template.md](../assets/templates/submission-check.template.md)，对照`<前缀>_作业信息.md`按评分点逐条核对；小组模式另做衔接与整合检查，不通过先修正
+5. 翻译（提交语言不是中文时）：按[deliverables.md](../references/deliverables.md)把当前版本定稿翻译成提交语言，存为`<前缀>_底稿_v<n>.<语言代码>.md`，重新核对字数
+6. 生成提交文件：先确认要交什么格式（如docx、pdf），读取`课程信息.md`及`<前缀>_作业信息.md`里的格式与提交要求（单次要求优先）。不要依赖固定转换脚本，由agent使用自身原生能力按要求基于最终语言底稿和`媒体/`素材直接生成`<前缀>_v<n>.docx`或`.pdf`（非中文提交为`<前缀>_v<n>.<语言代码>.docx`/`.pdf`）。生成后检查排版、字体字号、图表/附件引用和完整性，并回写`<前缀>_作业信息.md`
+
+## 轻量习题简化
+
+一次性小习题同样建`作业/<前缀>/`子目录做隔离，但不必过度走重流程：无媒体不建空`媒体/`，个人跳过`<前缀>_分工表.md`，`<前缀>_作业信息.md`保留题目、截止日期、提交语言和版本表精简版即可。
 
 ## 产出
 
-- `作业/<YYYY-MM-DD>_<作业名>.md`（中文底稿），提交语言不是中文时另有`.<语言代码>.md`
-- 用户确认格式后转出的提交文件、`_图表/`里的图表图片
-- 小组模式只做用户负责的部分，另有分工表
+所有本次作业产物集中在`作业/<前缀>/`子目录下（`<前缀> = <课程名>_<作业类型>_<YYYY-MM-DD>`）：
+
+- `<前缀>_作业信息.md`（状态文件，原地增量更新）
+- `<前缀>_分工表.md`（仅小组模式，状态文件，原地增量更新）
+- `<前缀>_底稿_v1.md`、`_v2.md`…（中文底稿，修改递增版本号）；提交语言不是中文时另有`<前缀>_底稿_v<n>.<语言代码>.md`
+- `<前缀>_v<n>.docx`/`.pdf`（非中文提交为`<前缀>_v<n>.<语言代码>.docx`/`.pdf`）
+- `媒体/`（按需创建）里的图表、截图、数据/代码附件等
+
+旧版直接平铺在`作业/`下的文件保持原地兼容，不强制迁移。
 
 ## 分支
 
+- 用户中途回来修改内容：先读入该作业子目录的`<前缀>_作业信息.md`、`<前缀>_分工表.md`（如有）和最新底稿，在递增的新版本底稿上改动，再同步翻译（如需）和重新生成对应版本的提交文件
 - 作业用到还没学过的知识点：可选跳到[study-with-notes.md](study-with-notes.md)

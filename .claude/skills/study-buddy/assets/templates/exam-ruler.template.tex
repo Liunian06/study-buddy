@@ -32,7 +32,7 @@
 \AddToShipoutPictureBG*{%
   \marginframe{1}{red!70}%
   \marginframe{2}{purple!70}%
-  \marginframe{3}{gray!60}%
+  \marginframe{3}{cyan!75!black}%
   \marginframe{4}{blue!70}%
   \marginframe{5}{black}%
   \marginframe{6}{teal!80!black}%
@@ -46,7 +46,7 @@
   \item \hl{yellow!35}{\textbf{需求定律}}：价格升，需求量降；价格降，需求量升。\textcolor{blue!75!black}{收入、偏好、替代品}变 $\to$ 曲线移动；\underline{价格变 $\to$ 沿曲线移动}。
   \item \hl{green!25}{弹性公式}：$E_d=\left|\frac{\Delta Q/Q}{\Delta P/P}\right|$，$>1$ \textcolor{red!75!black}{富有弹性}（涨价$TR\downarrow$），$<1$ 缺乏弹性（涨价$TR\uparrow$），$=1$ 单位弹性。
   \item \hl{cyan!25}{均衡与剩余}：$Q_d(P^*)=Q_s(P^*)$；消费者剩余 $CS=\frac{1}{2}(P_{\max}-P)Q$，总剩余 $=CS+PS$，无谓损失 $DWL$。
-  \item \hl{pink!40}{微积分/极限}：$\lim_{x\to 0}\frac{\sin x}{x}=1$，$\int_a^b f(x)\,dx=F(b)-F(a)$，\textcolor{gray}{偏导 $MU_x=\frac{\partial U}{\partial x}$，二阶 $\frac{\partial^2 f}{\partial x\partial y}$}。
+  \item \hl{pink!40}{微积分/极限}：$\lim_{x\to 0}\frac{\sin x}{x}=1$，$\int_a^b f(x)\,dx=F(b)-F(a)$，\textcolor{purple!75!black}{偏导 $MU_x=\frac{\partial U}{\partial x}$，二阶 $\frac{\partial^2 f}{\partial x\partial y}$}。
   \item \hl{orange!30}{概率与分布}：正态 $N(\mu,\sigma^2)$，$P(A|B)=\frac{P(AB)}{P(B)}$，贝叶斯 $P(B_i|A)=\frac{P(B_i)P(A|B_i)}{\sum_j P(B_j)P(A|B_j)}$。
   \item \textbf{线性代数}：特征方程 $|\lambda E-A|=0$，正交矩阵 $Q^TQ=E$，\textcolor{teal!80!black}{秩 $r(AB)\le\min(r(A),r(B))$}，矩阵 $\begin{pmatrix}a & b\\ c & d\end{pmatrix}$。
   \item \textbf{希腊字母与符号}：$\alpha,\beta,\gamma,\delta,\varepsilon,\theta,\lambda,\mu,\sigma,\phi,\omega$；$\forall x\in\mathbb{R},\,\exists y\ge 0$，$\approx,\neq,\equiv,\subset$。
@@ -59,7 +59,7 @@
 }
 
 \begin{document}
-{\bfseries 打印机极限与7栏字号行距标尺（A4横版）}\hfill{\footnotesize 100\%实际大小打印｜外框：1mm(红) 2mm(紫) 3mm(灰) 4mm(蓝) 5mm(黑) 6mm(绿) 7mm(橙)}
+{\bfseries 打印机极限与7栏字号行距标尺（A4横版）}\hfill{\footnotesize 100\%实际大小打印｜外框：1mm(红) 2mm(紫) 3mm(青) 4mm(蓝) 5mm(黑) 6mm(绿) 7mm(橙)}
 
 \begin{multicols}{7}
 \raggedright
@@ -87,16 +87,16 @@
 0.9pt：\rule{2.0cm}{0.9pt}\par
 1.0pt：\rule{2.0cm}{1.0pt}\par
 \vspace{1.5pt}
-\textbf{【荧光笔底色（18色）】}\par
+\textbf{【荧光笔底色（16色）】}\par
 \hl{yellow!30}{浅黄} \hl{yellow!55}{淡黄} \hl{yellow!80}{亮黄}
 \hl{lime!35}{青柠} \hl{green!25}{淡绿} \hl{teal!20}{薄荷}
 \hl{cyan!25}{淡青} \hl{blue!15}{浅蓝} \hl{blue!30}{淡蓝}
 \hl{pink!40}{淡粉} \hl{red!20}{浅红} \hl{magenta!20}{品红}
 \hl{orange!25}{浅橙} \hl{orange!45}{淡橙} \hl{purple!20}{淡紫}
-\hl{brown!20}{浅棕} \hl{gray!20}{浅灰} \hl{gray!35}{中灰}\par
+\hl{brown!20}{浅棕}\par
 \vspace{1.5pt}
-\textbf{【文字色号（12色）】}\par
-\textcolor{black}{纯黑} \textcolor{gray!80!black}{深灰} \textcolor{gray}{中灰}
+\textbf{【文字色号（10色）】}\par
+\textcolor{black}{纯黑}
 \textcolor{blue!80!black}{深蓝} \textcolor{cyan!70!black}{深青} \textcolor{teal!80!black}{深绿}
 \textcolor{green!55!black}{草绿} \textcolor{red!75!black}{深红} \textcolor{magenta!75!black}{玫红}
 \textcolor{orange!85!black}{深橙} \textcolor{purple!75!black}{深紫} \textcolor{brown!80!black}{深棕}\par
@@ -106,9 +106,9 @@
 \vspace{1pt}
 \bx[0.6pt]{black}{white}{0.6pt} \bx[0.7pt]{black}{white}{0.7pt} \bx[0.8pt]{black}{white}{0.8pt} \bx[0.9pt]{black}{white}{0.9pt} \bx[1.0pt]{black}{white}{1.0pt}\par
 \vspace{1pt}
-\bx{red!75!black}{white}{红框} \bx{blue!75!black}{white}{蓝框} \bx{teal!80!black}{white}{绿框} \bx{gray}{white}{灰框}\par
+\bx{red!75!black}{white}{红框} \bx{blue!75!black}{white}{蓝框} \bx{teal!80!black}{white}{绿框}\par
 \vspace{1pt}
-\bx{red!75!black}{yellow!35}{红框黄底} \bx{blue!75!black}{cyan!15}{蓝框浅蓝} \bx{black}{gray!15}{黑框浅灰}\par
+\bx{red!75!black}{yellow!35}{红框黄底} \bx{blue!75!black}{cyan!15}{蓝框浅蓝}\par
 \vspace{1pt}
 \bx{blue!75!black}{white}{Key Term} \bx{red!75!black}{yellow!35}{Formula} \hl{green!25}{Definition}\par
 \vspace{1.5pt}

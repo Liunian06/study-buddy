@@ -23,7 +23,7 @@
          subsection={number=\arabic{section}.\arabic{subsection},name={,},aftername=\hspace{0.5em},format=\large\bfseries,beforeskip=8pt,afterskip=3pt}}
 \newlength{\sbw}
 \newcommand{\kw}[1]{\ifdefined\SBFILL\settowidth{\sbw}{#1}\underline{\hspace*{\dimexpr\sbw+0.6em\relax}}\else\textbf{#1}\fi}
-\newcommand{\src}[1]{{\small\color{gray}[#1]}}
+\newcommand{\src}[1]{{\small[#1]}}
 \newcommand{\idx}[1]{\needspace{8\baselineskip}\section*{#1}\addcontentsline{toc}{section}{#1}}
 
 \begin{document}
