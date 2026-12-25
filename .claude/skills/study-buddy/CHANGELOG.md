@@ -2,6 +2,14 @@
 
 study-buddy的版本记录。版本号规则：主版本.次版本.修订号。
 
+## [3.20.0] - 2026-12-26
+
+### 变更
+
+- 课程下的`演示文稿/`目录统一更名为`Pre/`（目录名固定首字母大写`Pre/`），与子目录命名`<课程名>_<Pre类型>_<YYYY-MM-DD>/`及`<前缀>_Pre信息.md`保持一致
+- 旧版`演示文稿/`目录（含平铺文件与历史子目录）原地兼容不强制迁移；续做旧Pre沿用原目录，新建Pre统一放入`Pre/`
+- 同步更新`SKILL.md`、`data-layout.md`、`prepare-presentation.md`、`presentation.md`、`deliverables.md`、`group-work.md`、`introduction.md`与`README.md`
+
 ## [3.19.0] - 2026-12-22
 
 ### 变更
