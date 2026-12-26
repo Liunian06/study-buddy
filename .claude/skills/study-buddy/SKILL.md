@@ -1,7 +1,7 @@
 ---
 name: study-buddy
 description: 帮同时修多门晦涩课程的大学生，用最少时间让每门课的考核达到及格线，也可以按课程设目标分冲高分。它能把老师发的大量课件和资料转写成按知识点排布的讲义，规划全学期每周要准备什么，按讲义逐节带学，考前根据剩余时间和往年题速通全部考点，并完整完成个人或小组的presentation、课程论文、case study、task和其他作业。当用户说“这门课怎么及格”“这门课想冲90”“老师发了一堆课件”“带我学下一节”“后天考试”“下周要做pre”“要交一篇论文”“这个case study怎么写”时使用，即使用户没有提到“学习”。用户说“更新study-buddy”时也使用。不用于深入研究，不在考试或限时测验进行中代答，也不做选课咨询和职业规划。
-version: 3.20.0
+version: 3.21.0
 ---
 
 # 学习搭子（study-buddy）
@@ -47,7 +47,7 @@ study-buddy/
 │   ├── exam-review.md                    # 阶段复习：范围确定、掌握度六档、摸底驱动循环、动作策略集、试卷三件套
 │   ├── exam-notes.md                     # 考试规则对应的产出、各提纲怎么写、tex写法、编译失败怎么改
 │   ├── community.md                      # 什么时候给赞赏码和反馈群二维码、怎么给、群二维码的有效期
-│   ├── presentation.md                   # 评分维度、结构、页数与时长、讲稿、Q&A
+│   ├── presentation.md                   # 评分维度、结构、视觉设计与版式、真实配图与叙事图表、讲稿、Q&A、视觉自检
 │   ├── course-paper.md                   # 论文结构、GB/T 7714、文献检索与核实
 │   ├── assignment.md                     # 作业要求拆解、case study结构、task与习题交付
 │   ├── group-work.md                     # 分工方式、RACI、衔接与整合检查
@@ -76,7 +76,7 @@ study-buddy/
 │   │   ├── grading-sheet.template.md     # 模拟卷批改记录
 │   │   ├── study-profile.template.md     # 学习档案.md（跨课程）
 │   │   ├── pre-info.template.md            # Pre信息.md（要求清单、版本与交付物）
-│   │   ├── presentation.template.md      # pre结构、PPT大纲、讲稿、Q&A
+│   │   ├── presentation.template.md      # pre结构、视觉基调、逐页版式与PPT大纲、讲稿、Q&A
 │   │   ├── paper-info.template.md        # 论文信息.md（要求清单、版本与交付物）
 │   │   ├── paper.template.md             # 论文骨架
 │   │   ├── assignment-info.template.md   # 作业信息.md（要求清单、版本与交付物）
@@ -100,7 +100,7 @@ study-buddy/
 │       └── contact.png                   # 作者的微信二维码，群二维码过期后改给这张
 └── scripts/
     ├── ocr_cli.py                        # 转PDF、切分、调用OCR引擎（OXR、Paddle或MinerU）、组装草稿、下载图片、VLM转写图片、校验
-    ├── office_compat.py                  # Office转PDF的跨平台实现（Windows依次用Office COM、WPS COM、LibreOffice），由ocr_cli.py调用
+    ├── office_compat.py                  # Office转PDF的跨平台实现（Windows依次用Office COM、WPS COM、LibreOffice），供ocr_cli.py与PPT视觉自检调用
     ├── compile_tex.py                    # 编译考试提纲的tex为PDF（xelatex），支持填空版、页数上限检查
     ├── check_env.py                      # 只读检查运行环境（平台、Python包、LibreOffice、TeX），列出缺失项和安装命令
     └── check_update.py                   # 版本更新检测（由ocr_cli.py、compile_tex.py在结束时调用）

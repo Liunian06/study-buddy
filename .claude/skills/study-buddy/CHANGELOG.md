@@ -2,6 +2,15 @@
 
 study-buddy的版本记录。版本号规则：主版本.次版本.修订号。
 
+## [3.21.0] - 2026-12-26
+
+### 变更
+
+- 升级Presentation视觉设计与生成规范：在底稿模板新增“视觉基调”与逐页“版式与视觉”规划，明确短促对比标题、极限去文字化、相邻页版式节奏变化及去报告式同构边框原则
+- 明确Pre媒体配图策略：封面、概念页与案例页优先引用网络高质量无水印真实图片、官方Logo或开源矢量图标并统一裁切融入页面，避免用Python硬编码画粗糙概念示意图；定量数据页优先采用带图内直接批注的叙事型图表
+- 新增PPT工程红线与强制视觉自检闭环：严禁残留原始LaTeX源码、文字重叠截断及占位符，生成`.pptx`后复用`office_compat.py`转PDF并用`pymupdf`渲染2×2拼图PNG逐页目检，修至通过后再交付并清理临时预览文件
+- 同步更新`SKILL.md`、`prepare-presentation.md`、`presentation.md`、`deliverables.md`、`presentation.template.md`与`submission-check.template.md`
+
 ## [3.20.0] - 2026-12-26
 
 ### 变更
