@@ -123,7 +123,7 @@ python3 -c "import pymupdf, requests, PIL; print('ok')" && soffice --version
 | `download.max_attempts` | OCR引擎返回的图片链接下载失败后的重试上限，按总尝试次数计，默认3；403、404、410等说明链接已失效的状态不重试，直接补OCR |
 | `download.max_concurrency` | 同时下载的图片数，默认4。下载和后面块的OCR同时进行 |
 | `download.max_reocr_failures` | 连续这么多页单页补OCR后图片仍下载失败，就停止补OCR，默认3。这种情况多半是网络问题而不是链接过期，继续补只会白白消耗额度 |
-| `download.max_image_mb` | 下载图片的单文件上限，默认20MB；超过上限的本地文件或HTTP响应会拒绝并进入补OCR流程 |
+| `download.max_image_mb` | 下载图片的单文件上限，默认20MB；超过上限的本地文件或HTTP响应会拒绝并记录失败，不会反复消耗OCR额度 |
 | `download.max_image_pixels` | 下载图片的像素上限，默认20000000，用于防止异常大图造成内存压力 |
 
 - 图片转写用的固定指令在[vlm-image.md](../assets/prompts/vlm-image.md)，由脚本直接读取；想调整转写风格时改这个文件
