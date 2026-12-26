@@ -1392,7 +1392,8 @@ def safe_media_path(media_dir, file_name):
     if not isinstance(file_name, str) or not file_name:
         raise ValueError("图片文件名为空")
     root = Path(media_dir).resolve()
-    path = (root / file_name).resolve()
+    # manifest 可能在 Windows 生成后搬到 Linux，统一识别两种分隔符。
+    path = (root / file_name.replace("\\", "/")).resolve()
     if not path.is_relative_to(root):
         raise ValueError("图片路径超出课程媒体目录")
     return path

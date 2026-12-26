@@ -7,6 +7,9 @@ import re
 import sys
 from pathlib import Path
 
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8")
+
 MAX_ENTRIES = 5
 
 site = Path(sys.argv[1])
