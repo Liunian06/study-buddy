@@ -161,10 +161,12 @@ class SafetyAndPersistenceTests(unittest.TestCase):
 
 class RemoteResponseTests(unittest.TestCase):
     class Response:
-        def __init__(self, payload, status_code=200):
+        def __init__(self, payload, status_code=200, content=b"", headers=None):
             self.payload = payload
             self.status_code = status_code
             self.text = "response"
+            self.content = content
+            self.headers = headers or {}
 
         def json(self):
             if isinstance(self.payload, Exception):
@@ -172,6 +174,10 @@ class RemoteResponseTests(unittest.TestCase):
             return self.payload
 
     def test_response_json_requires_object(self):
+        with self.assertRaisesRegex(RuntimeError, "超过128MB安全上限"):
+            ocr_cli._response_json(
+                self.Response({}, headers={"Content-Length": str(ocr_cli.MAX_REMOTE_RESPONSE_BYTES + 1)}),
+                "OXR", "提交")
         with self.assertRaisesRegex(RuntimeError, "顶层必须是JSON对象"):
             ocr_cli._response_json(self.Response([]), "OXR", "提交")
         with self.assertRaisesRegex(RuntimeError, "不是合法JSON"):

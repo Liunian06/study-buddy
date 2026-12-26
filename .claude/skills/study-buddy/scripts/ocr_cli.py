@@ -29,6 +29,9 @@ OFFICE_PPT = {".ppt", ".pptx"}
 OFFICE_DOC = {".doc", ".docx"}
 SKILL_DIR = Path(__file__).resolve().parent.parent
 SKIP_MARK = "[跳过："
+MAX_REMOTE_RESPONSE_BYTES = 128 * 1024 * 1024
+MAX_RESULT_ARCHIVE_BYTES = 256 * 1024 * 1024
+MAX_RESULT_ARCHIVE_FILES = 10_000
 
 
 def log(msg):
@@ -356,8 +359,22 @@ class FatalEngineError(Exception):
     """额度用尽、鉴权失败等重试也没用的错误，遇到后停止提交后面的块"""
 
 
+def _check_response_size(response, engine, stage, limit=MAX_REMOTE_RESPONSE_BYTES):
+    headers = getattr(response, "headers", {}) or {}
+    raw_length = headers.get("Content-Length")
+    try:
+        if raw_length is not None and int(raw_length) > limit:
+            raise RuntimeError(f"{engine}{stage}响应超过{limit // (1024 * 1024)}MB安全上限")
+    except (TypeError, ValueError):
+        pass
+    content = getattr(response, "content", None)
+    if isinstance(content, (bytes, bytearray)) and len(content) > limit:
+        raise RuntimeError(f"{engine}{stage}响应超过{limit // (1024 * 1024)}MB安全上限")
+
+
 def _response_json(response, engine, stage):
     """读取并校验远程接口的JSON顶层，避免把供应商格式漂移变成KeyError。"""
+    _check_response_size(response, engine, stage)
     try:
         body = response.json()
     except Exception as e:  # noqa: BLE001
@@ -378,6 +395,14 @@ def _validate_ocr_result(result, engine):
             if not isinstance(block, dict) or not isinstance(block.get("type"), str):
                 raise RuntimeError(f"{engine}返回结构无效：pages[{index}].blocks[{block_index}]缺少type")
     return result
+
+
+def _response_bytes(response, engine, stage, limit=MAX_REMOTE_RESPONSE_BYTES):
+    _check_response_size(response, engine, stage, limit)
+    content = getattr(response, "content", None)
+    if not isinstance(content, (bytes, bytearray)):
+        raise RuntimeError(f"{engine}{stage}响应缺少二进制内容")
+    return bytes(content)
 
 
 def oxr_parse(cfg, pdf_path):
@@ -623,8 +648,12 @@ def paddle_parse(cfg, pdf_path):
             time.sleep(3 * (attempt + 1))
     if rr is None:
         raise RuntimeError(f"下载结果失败：{last}")
+    try:
+        jsonl = _response_bytes(rr, "Paddle", "结果").decode("utf-8")
+    except UnicodeDecodeError as e:
+        raise RuntimeError("Paddle结果不是有效UTF-8") from e
     pages = []
-    for line in rr.text.splitlines():
+    for line in jsonl.splitlines():
         line = line.strip()
         if not line:
             continue
@@ -836,6 +865,11 @@ def mineru_parse(cfg, pdf_path, img_dir=None, img_rel=None):
         raise RuntimeError("结果包损坏") from e
     with zf:
         names = zf.namelist()
+        if len(names) > MAX_RESULT_ARCHIVE_FILES:
+            raise RuntimeError(f"MinerU结果包文件数超过{MAX_RESULT_ARCHIVE_FILES}个安全上限")
+        total_uncompressed = sum(info.file_size for info in zf.infolist())
+        if total_uncompressed > MAX_RESULT_ARCHIVE_BYTES:
+            raise RuntimeError(f"MinerU结果包解压后超过{MAX_RESULT_ARCHIVE_BYTES // (1024 * 1024)}MB安全上限")
         cl = next((n for n in names if n.endswith("_content_list.json")), None)
         if cl is None:
             raise RuntimeError("结果包里没有content_list.json")
@@ -972,7 +1006,7 @@ def mineru_agent_parse(cfg, pdf_path, img_dir=None, img_rel=None):
         try:
             mr = requests.get(md_url, timeout=120)
             mr.raise_for_status()
-            md = mr.content.decode("utf-8")
+            md = _response_bytes(mr, "MinerU Agent", "Markdown").decode("utf-8")
             break
         except Exception as e:  # noqa: BLE001
             last = e
