@@ -13,9 +13,11 @@ import base64
 import hashlib
 import io
 import json
+import os
 import re
 import shutil
 import sys
+import tempfile
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -27,6 +29,9 @@ OFFICE_PPT = {".ppt", ".pptx"}
 OFFICE_DOC = {".doc", ".docx"}
 SKILL_DIR = Path(__file__).resolve().parent.parent
 SKIP_MARK = "[跳过："
+MAX_REMOTE_RESPONSE_BYTES = 128 * 1024 * 1024
+MAX_RESULT_ARCHIVE_BYTES = 256 * 1024 * 1024
+MAX_RESULT_ARCHIVE_FILES = 10_000
 
 
 def log(msg):
@@ -82,6 +87,74 @@ def fail_env(msg):
     sys.exit(2)
 
 
+def atomic_write_text(path, text):
+    """在同一目录写临时文件并原子替换，避免中断留下半截 JSON 或 Markdown。"""
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp_name = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".part", dir=path.parent)
+    tmp = Path(tmp_name)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="") as f:
+            f.write(text)
+            f.flush()
+            os.fsync(f.fileno())
+        tmp.replace(path)
+    except Exception:
+        tmp.unlink(missing_ok=True)
+        raise
+
+
+def atomic_write_json(path, value):
+    atomic_write_text(path, json.dumps(value, ensure_ascii=False, indent=1))
+
+
+def atomic_write_bytes(path, data):
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp_name = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".part", dir=path.parent)
+    tmp = Path(tmp_name)
+    try:
+        with os.fdopen(fd, "wb") as f:
+            f.write(data)
+            f.flush()
+            os.fsync(f.fileno())
+        tmp.replace(path)
+    except Exception:
+        tmp.unlink(missing_ok=True)
+        raise
+
+
+def read_json_file(path, default=None, label="JSON文件"):
+    path = Path(path)
+    if not path.exists():
+        return default
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as e:
+        fail_env(f"{label}无法读取或不是合法JSON：{path}（{str(e)[:160]}）")
+
+
+def read_manifest(path, default):
+    manifest = read_json_file(path, default, "manifest.json")
+    if not isinstance(manifest, dict):
+        fail_env(f"manifest.json顶层必须是JSON对象：{path}")
+    materials = manifest.get("materials", [])
+    if not isinstance(materials, list):
+        fail_env(f"manifest.json的materials必须是JSON数组：{path}")
+    for index, material in enumerate(materials):
+        if not isinstance(material, dict):
+            fail_env(f"manifest.json的materials[{index}]必须是JSON对象：{path}")
+        if not isinstance(material.get("source"), str) or not material.get("source"):
+            fail_env(f"manifest.json的materials[{index}].source必须是非空字符串：{path}")
+        if not isinstance(material.get("dirname"), str) or not material.get("dirname"):
+            fail_env(f"manifest.json的materials[{index}].dirname必须是非空字符串：{path}")
+        try:
+            int(material.get("id"))
+        except (TypeError, ValueError):
+            fail_env(f"manifest.json的materials[{index}].id必须是数字：{path}")
+    return manifest
+
+
 def safe_name(s):
     """去掉非法字符，空白换成下划线，避免Markdown图片路径里出现空格"""
     s = re.sub(r'[\\/:*?"<>|]', "_", s).strip()
@@ -90,17 +163,42 @@ def safe_name(s):
 
 def parse_pages(spec):
     """'10,17,20-22' -> [10,17,20,21,22]（1起）"""
+    max_selection = 100_000
     out = []
+    if not isinstance(spec, str) or not spec.strip():
+        raise ValueError("--pages不能为空")
     for part in spec.split(","):
         part = part.strip()
         if not part:
-            continue
+            raise ValueError("--pages包含空页码，请使用逗号分隔正整数或正整数区间")
         if "-" in part:
-            a, b = part.split("-", 1)
-            out.extend(range(int(a), int(b) + 1))
+            bounds = part.split("-")
+            if len(bounds) != 2 or not all(re.fullmatch(r"\d+", n.strip()) for n in bounds):
+                raise ValueError(f"无效页码区间：{part}，示例：10-12")
+            a, b = (int(n.strip()) for n in bounds)
+            if a < 1 or b < 1 or a > b:
+                raise ValueError(f"无效页码区间：{part}，起止页必须为正整数且起始页不大于结束页")
+            if b - a + 1 > max_selection or len(out) + b - a + 1 > max_selection:
+                raise ValueError(f"--pages选择范围过大，最多允许{max_selection}页")
+            out.extend(range(a, b + 1))
         else:
+            if not re.fullmatch(r"\d+", part) or int(part) < 1:
+                raise ValueError(f"无效页码：{part}，页码必须是正整数")
+            if len(out) >= max_selection:
+                raise ValueError(f"--pages选择范围过大，最多允许{max_selection}页")
             out.append(int(part))
     return sorted(set(out))
+
+
+def select_pages(total, selected, source):
+    """根据总页数校验用户选择，避免越界页被静默丢弃。"""
+    pages = list(selected) if selected is not None else list(range(1, total + 1))
+    invalid = [p for p in pages if p < 1 or p > total]
+    if invalid:
+        shown = ", ".join(map(str, invalid[:10]))
+        suffix = "等" if len(invalid) > 10 else ""
+        fail_env(f"{source}共{total}页，--pages中的页码超出范围：{shown}{suffix}")
+    return pages
 
 
 # ---------------------------------------------------------------- 配置
@@ -119,13 +217,20 @@ def load_config(data_dir, create=True):
             created = True
         else:
             cfg_path = tpl
-    with open(cfg_path, encoding="utf-8") as f:
-        cfg = json.load(f)
+    try:
+        with open(cfg_path, encoding="utf-8") as f:
+            cfg = json.load(f)
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as e:
+        fail_env(f"config.json无法读取或不是合法JSON：{cfg_path}（{str(e)[:160]}）")
+    if not isinstance(cfg, dict):
+        fail_env(f"config.json顶层必须是JSON对象：{cfg_path}")
     with open(SKILL_DIR / "assets" / "templates" / "config.template.json", encoding="utf-8") as f:
         tpl = json.load(f)
     for k, v in tpl.items():  # 旧版config.json缺的字段用模板补齐（只在内存里补，不改文件）
         if isinstance(v, dict):
             sec = cfg.setdefault(k, {})
+            if not isinstance(sec, dict):
+                fail_env(f"config.json的{k}必须是JSON对象：{cfg_path}")
             for kk, vv in v.items():
                 sec.setdefault(kk, vv)
         else:
@@ -254,6 +359,52 @@ class FatalEngineError(Exception):
     """额度用尽、鉴权失败等重试也没用的错误，遇到后停止提交后面的块"""
 
 
+def _check_response_size(response, engine, stage, limit=MAX_REMOTE_RESPONSE_BYTES):
+    headers = getattr(response, "headers", {}) or {}
+    raw_length = headers.get("Content-Length")
+    try:
+        if raw_length is not None and int(raw_length) > limit:
+            raise RuntimeError(f"{engine}{stage}响应超过{limit // (1024 * 1024)}MB安全上限")
+    except (TypeError, ValueError):
+        pass
+    content = getattr(response, "content", None)
+    if isinstance(content, (bytes, bytearray)) and len(content) > limit:
+        raise RuntimeError(f"{engine}{stage}响应超过{limit // (1024 * 1024)}MB安全上限")
+
+
+def _response_json(response, engine, stage):
+    """读取并校验远程接口的JSON顶层，避免把供应商格式漂移变成KeyError。"""
+    _check_response_size(response, engine, stage)
+    try:
+        body = response.json()
+    except Exception as e:  # noqa: BLE001
+        raise RuntimeError(f"{engine}{stage}响应不是合法JSON：{str(e)[:160]}") from e
+    if not isinstance(body, dict):
+        raise RuntimeError(f"{engine}{stage}响应顶层必须是JSON对象")
+    return body
+
+
+def _validate_ocr_result(result, engine):
+    """校验各远程引擎最终统一的pages结构，保证后续组装只处理可信形状。"""
+    if not isinstance(result, dict) or not isinstance(result.get("pages"), list):
+        raise RuntimeError(f"{engine}返回结构无效：缺少pages数组")
+    for index, page in enumerate(result["pages"]):
+        if not isinstance(page, dict) or not isinstance(page.get("blocks"), list):
+            raise RuntimeError(f"{engine}返回结构无效：pages[{index}]缺少blocks数组")
+        for block_index, block in enumerate(page["blocks"]):
+            if not isinstance(block, dict) or not isinstance(block.get("type"), str):
+                raise RuntimeError(f"{engine}返回结构无效：pages[{index}].blocks[{block_index}]缺少type")
+    return result
+
+
+def _response_bytes(response, engine, stage, limit=MAX_REMOTE_RESPONSE_BYTES):
+    _check_response_size(response, engine, stage, limit)
+    content = getattr(response, "content", None)
+    if not isinstance(content, (bytes, bytearray)):
+        raise RuntimeError(f"{engine}{stage}响应缺少二进制内容")
+    return bytes(content)
+
+
 def oxr_parse(cfg, pdf_path):
     """OXR同步接口。429表示免费接口上已有任务，等久一点再试；网络错误短间隔重试"""
     import requests
@@ -278,10 +429,14 @@ def oxr_parse(cfg, pdf_path):
                 raise RuntimeError(f"HTTP {r.status_code}")
             if r.status_code != 200:
                 raise RuntimeError(f"HTTP {r.status_code}：{r.text[:200]}")
-            body = r.json()
+            body = _response_json(r, "OXR", "提交")
             if body.get("code") != 0:
                 raise RuntimeError(f"OXR返回code={body.get('code')}：{body.get('message')}")
-            return body["data"]["result"]["outputs"]["json"]
+            try:
+                result = body["data"]["result"]["outputs"]["json"]
+            except (KeyError, TypeError) as e:
+                raise RuntimeError("OXR提交响应缺少data.result.outputs.json") from e
+            return _validate_ocr_result(result, "OXR")
         except Exception as e:  # noqa: BLE001
             last = e
             time.sleep(3 * (attempt + 1))
@@ -319,9 +474,22 @@ def paddle_page_to_blocks(res):
     页眉、页码、页脚不进正文，页码（number块）存成printed_page，用来对应书上印的页码。
     parsing_res_list缺失时退回按Markdown拆块。
     """
+    if not isinstance(res, dict):
+        raise RuntimeError("Paddle页面项必须是JSON对象")
     pr = (res.get("prunedResult") or {}).get("parsing_res_list")
     if pr is None:
+        markdown = res.get("markdown")
+        if not isinstance(markdown, dict) or not isinstance(markdown.get("text"), str):
+            raise RuntimeError("Paddle页面缺少markdown.text")
         return _paddle_page_from_markdown(res)
+    if not isinstance(pr, list):
+        raise RuntimeError("Paddle页面的parsing_res_list必须是数组")
+    for index, block in enumerate(pr):
+        if not isinstance(block, dict) or not isinstance(block.get("block_label"), str):
+            raise RuntimeError(f"Paddle页面块[{index}]缺少block_label")
+        bbox = block.get("block_bbox")
+        if not isinstance(bbox, (list, tuple)) or len(bbox) != 4:
+            raise RuntimeError(f"Paddle页面块[{index}]缺少四点block_bbox")
     imgs = (res.get("markdown") or {}).get("images") or {}
     box_url = {}
     for path, url in imgs.items():
@@ -426,7 +594,13 @@ def paddle_parse(cfg, pdf_path):
                 raise FatalEngineError(f"HTTP {r.status_code}（key无效或今日额度已用完）：{r.text[:150]}")
             if r.status_code != 200:
                 raise RuntimeError(f"提交失败 HTTP {r.status_code}：{r.text[:150]}")
-            job_id = r.json()["data"]["jobId"]
+            body = _response_json(r, "Paddle", "提交")
+            try:
+                job_id = body["data"]["jobId"]
+            except (KeyError, TypeError) as e:
+                raise RuntimeError("Paddle提交响应缺少data.jobId") from e
+            if not isinstance(job_id, str) or not job_id:
+                raise RuntimeError("Paddle提交响应的jobId无效")
             break
         except FatalEngineError:
             raise
@@ -443,7 +617,10 @@ def paddle_parse(cfg, pdf_path):
             r = requests.get(f"{job_url}/{job_id}", headers=headers, timeout=60)
             if r.status_code != 200:
                 raise RuntimeError(f"查询 HTTP {r.status_code}")
-            d = r.json()["data"]
+            body = _response_json(r, "Paddle", "查询")
+            d = body.get("data")
+            if not isinstance(d, dict) or not isinstance(d.get("state"), str):
+                raise RuntimeError("Paddle查询响应缺少data.state")
             fails = 0
         except Exception as e:  # noqa: BLE001
             fails += 1
@@ -451,7 +628,10 @@ def paddle_parse(cfg, pdf_path):
                 raise RuntimeError(f"连续查询失败：{e}")
             continue
         if d["state"] == "done":
-            jsonl_url = d["resultUrl"]["jsonUrl"]
+            result_url = d.get("resultUrl")
+            jsonl_url = result_url.get("jsonUrl") if isinstance(result_url, dict) else None
+            if not isinstance(jsonl_url, str) or not jsonl_url:
+                raise RuntimeError("Paddle完成响应缺少resultUrl.jsonUrl")
             break
         if d["state"] == "failed":
             raise RuntimeError(f"任务失败：{d.get('errorMsg')}")
@@ -468,16 +648,31 @@ def paddle_parse(cfg, pdf_path):
             time.sleep(3 * (attempt + 1))
     if rr is None:
         raise RuntimeError(f"下载结果失败：{last}")
+    try:
+        jsonl = _response_bytes(rr, "Paddle", "结果").decode("utf-8")
+    except UnicodeDecodeError as e:
+        raise RuntimeError("Paddle结果不是有效UTF-8") from e
     pages = []
-    for line in rr.text.splitlines():
+    for line in jsonl.splitlines():
         line = line.strip()
         if not line:
             continue
-        for res in json.loads(line)["result"]["layoutParsingResults"]:
+        try:
+            line_body = json.loads(line)
+        except json.JSONDecodeError as e:
+            raise RuntimeError("Paddle结果包含非法JSON行") from e
+        if not isinstance(line_body, dict) or not isinstance(line_body.get("result"), dict):
+            raise RuntimeError("Paddle结果行缺少result对象")
+        layout_results = line_body["result"].get("layoutParsingResults")
+        if not isinstance(layout_results, list):
+            raise RuntimeError("Paddle结果行缺少layoutParsingResults数组")
+        for res in layout_results:
+            if not isinstance(res, dict):
+                raise RuntimeError("Paddle结果的页面项必须是JSON对象")
             pg = paddle_page_to_blocks(res)
             pg["page_num"] = len(pages)
             pages.append(pg)
-    return {"pages": pages}
+    return _validate_ocr_result({"pages": pages}, "Paddle")
 
 
 ENGINES = {"oxr": oxr_parse, "paddle": paddle_parse}  # mineru见下，签名不同，由run_engine分发
@@ -495,7 +690,9 @@ def _mineru_json(r):
         raise FatalEngineError(f"HTTP {r.status_code}（token无效或已过期）：{r.text[:150]}")
     if r.status_code != 200:
         raise RuntimeError(f"HTTP {r.status_code}：{r.text[:150]}")
-    body = r.json()
+    body = _response_json(r, "MinerU", "接口")
+    if "code" not in body and "msgCode" not in body:
+        raise RuntimeError("MinerU接口响应缺少code")
     code = body.get("code", body.get("msgCode"))
     if code == 0:
         return body
@@ -515,6 +712,8 @@ def mineru_items_to_pages(items, n_pages, img_rel):
     页数以块PDF的真实页数为准，没有内容的页也返回一个空页，保证和切块的页数一一对应"""
     pages = [{"page_num": i, "blocks": [], "printed_page": None} for i in range(n_pages)]
     for it in items:
+        if not isinstance(it, dict):
+            raise RuntimeError("MinerU content_list中的页面项必须是JSON对象")
         idx = it.get("page_idx")
         if not isinstance(idx, int) or not 0 <= idx < n_pages:
             continue
@@ -589,8 +788,12 @@ def mineru_parse(cfg, pdf_path, img_dir=None, img_rel=None):
                 last = RuntimeError("HTTP 429：请求太频繁")
                 time.sleep(cfg.get("retry_429_seconds", 30))
                 continue
-            data = _mineru_json(r)["data"]
-            upload_url, batch_id = data["file_urls"][0], data["batch_id"]
+            data = _mineru_json(r).get("data")
+            if not isinstance(data, dict) or not isinstance(data.get("file_urls"), list) or not data["file_urls"]:
+                raise RuntimeError("MinerU上传响应缺少data.file_urls")
+            upload_url, batch_id = data["file_urls"][0], data.get("batch_id")
+            if not isinstance(upload_url, str) or not upload_url or not isinstance(batch_id, str) or not batch_id:
+                raise RuntimeError("MinerU上传响应的file_url或batch_id无效")
             break
         except FatalEngineError:
             raise
@@ -618,7 +821,13 @@ def mineru_parse(cfg, pdf_path, img_dir=None, img_rel=None):
         time.sleep(cfg.get("poll_seconds", 3))
         try:
             rr = requests.get(f"{base}/api/v4/extract-results/batch/{batch_id}", headers=headers, timeout=60)
-            res = (_mineru_json(rr).get("data") or {}).get("extract_result") or []
+            payload = _mineru_json(rr)
+            data = payload.get("data")
+            res = data.get("extract_result") if isinstance(data, dict) else None
+            if res is None:
+                res = []
+            if not isinstance(res, list):
+                raise RuntimeError("MinerU查询响应的extract_result必须是数组")
             fails = 0
         except FatalEngineError:
             raise
@@ -642,7 +851,7 @@ def mineru_parse(cfg, pdf_path, img_dir=None, img_rel=None):
         try:
             zr = requests.get(zip_url, timeout=120)
             zr.raise_for_status()
-            blob = zr.content
+            blob = _response_bytes(zr, "MinerU", "结果ZIP")
             break
         except Exception as e:  # noqa: BLE001
             last = e
@@ -656,22 +865,41 @@ def mineru_parse(cfg, pdf_path, img_dir=None, img_rel=None):
         raise RuntimeError("结果包损坏") from e
     with zf:
         names = zf.namelist()
+        if len(names) > MAX_RESULT_ARCHIVE_FILES:
+            raise RuntimeError(f"MinerU结果包文件数超过{MAX_RESULT_ARCHIVE_FILES}个安全上限")
+        total_uncompressed = sum(info.file_size for info in zf.infolist())
+        if total_uncompressed > MAX_RESULT_ARCHIVE_BYTES:
+            raise RuntimeError(f"MinerU结果包解压后超过{MAX_RESULT_ARCHIVE_BYTES // (1024 * 1024)}MB安全上限")
         cl = next((n for n in names if n.endswith("_content_list.json")), None)
         if cl is None:
             raise RuntimeError("结果包里没有content_list.json")
-        items = json.loads(zf.read(cl).decode("utf-8"))
+        try:
+            items = json.loads(zf.read(cl).decode("utf-8"))
+        except (UnicodeDecodeError, json.JSONDecodeError) as e:
+            raise RuntimeError("MinerU结果包的content_list.json无效") from e
+        if not isinstance(items, list):
+            raise RuntimeError("MinerU结果包的content_list.json必须是数组")
         img_dir.mkdir(parents=True, exist_ok=True)
         for n in names:
             if n.startswith("images/") and not n.endswith("/"):
                 (img_dir / Path(n).name).write_bytes(zf.read(n))  # 只取文件名，不信任压缩包里的路径
         lay = next((n for n in names if n.endswith("layout.json")), None)
-        got = len(json.loads(zf.read(lay).decode("utf-8")).get("pdf_info") or []) if lay else None
+        if lay:
+            try:
+                layout = json.loads(zf.read(lay).decode("utf-8"))
+            except (UnicodeDecodeError, json.JSONDecodeError) as e:
+                raise RuntimeError("MinerU结果包的layout.json无效") from e
+            if not isinstance(layout, dict) or not isinstance(layout.get("pdf_info"), list):
+                raise RuntimeError("MinerU结果包的layout.json缺少pdf_info数组")
+            got = len(layout["pdf_info"])
+        else:
+            got = None
     import pymupdf
     with pymupdf.open(str(pdf_path)) as doc:
         n_pages = doc.page_count
     if got is not None and got != n_pages:
         raise RuntimeError(f"返回{got}页，应为{n_pages}页")
-    return mineru_items_to_pages(items, n_pages, img_rel)
+    return _validate_ocr_result(mineru_items_to_pages(items, n_pages, img_rel), "MinerU")
 
 
 class _NoRetry(RuntimeError):
@@ -712,13 +940,18 @@ def mineru_agent_parse(cfg, pdf_path, img_dir=None, img_rel=None):
                 continue
             if r.status_code != 200:
                 raise RuntimeError(f"HTTP {r.status_code}：{r.text[:150]}")
-            body = r.json()
+            body = _response_json(r, "MinerU Agent", "提交")
             code = body.get("code")
             if code in (-30001, -30002, -30003, -30004):  # 超10MB、类型不支持、超页数、参数错误
                 raise _NoRetry(f"轻量接口返回{code}：{body.get('msg')}")
             if code != 0:
                 raise RuntimeError(f"轻量接口返回{code}：{body.get('msg')}")
-            task_id, upload_url = body["data"]["task_id"], body["data"]["file_url"]
+            data = body.get("data")
+            if not isinstance(data, dict):
+                raise RuntimeError("MinerU Agent提交响应缺少data对象")
+            task_id, upload_url = data.get("task_id"), data.get("file_url")
+            if not isinstance(task_id, str) or not task_id or not isinstance(upload_url, str) or not upload_url:
+                raise RuntimeError("MinerU Agent提交响应的task_id或file_url无效")
             break
         except _NoRetry:
             raise
@@ -749,7 +982,10 @@ def mineru_agent_parse(cfg, pdf_path, img_dir=None, img_rel=None):
             g = requests.get(f"{base}/parse/{task_id}", timeout=60)
             if g.status_code != 200:
                 raise RuntimeError(f"查询 HTTP {g.status_code}")
-            d = g.json().get("data") or {}
+            body = _response_json(g, "MinerU Agent", "查询")
+            d = body.get("data") or {}
+            if not isinstance(d, dict):
+                raise RuntimeError("MinerU Agent查询响应的data必须是对象")
             fails = 0
         except Exception as e:  # noqa: BLE001
             fails += 1
@@ -758,6 +994,8 @@ def mineru_agent_parse(cfg, pdf_path, img_dir=None, img_rel=None):
             continue
         if d.get("state") == "done":
             md_url = d.get("markdown_url")
+            if not isinstance(md_url, str) or not md_url:
+                raise RuntimeError("MinerU Agent完成响应缺少markdown_url")
             break
         if d.get("state") == "failed":
             raise RuntimeError(f"任务失败：{d.get('err_code')} {d.get('err_msg')}")
@@ -768,7 +1006,7 @@ def mineru_agent_parse(cfg, pdf_path, img_dir=None, img_rel=None):
         try:
             mr = requests.get(md_url, timeout=120)
             mr.raise_for_status()
-            md = mr.content.decode("utf-8")
+            md = _response_bytes(mr, "MinerU Agent", "Markdown").decode("utf-8")
             break
         except Exception as e:  # noqa: BLE001
             last = e
@@ -782,7 +1020,7 @@ def mineru_agent_parse(cfg, pdf_path, img_dir=None, img_rel=None):
     pages[0]["blocks"] = _agent_markdown_to_blocks(md)
     if n_pages > 1:
         pages[0]["unpaged"] = True
-    return {"pages": pages}
+    return _validate_ocr_result({"pages": pages}, "MinerU Agent")
 
 
 ENGINES["mineru"] = mineru_parse
@@ -815,52 +1053,89 @@ DL_PERMANENT = {401, 403, 404, 410}  # 这几种状态说明链接已失效，�
 class ImageFetchError(Exception):
     """图片下载失败。permanent为真表示链接已失效（403、404等），重试无用"""
 
-    def __init__(self, msg, permanent=False):
+    def __init__(self, msg, permanent=False, reocr=True):
         super().__init__(msg)
         self.permanent = permanent
+        self.reocr = reocr
 
 
 LOCAL_PREFIX = "local:"  # MinerU的图片随结果包一起下来，存在课程文件夹的.缓存/里，“下载”就是复制并校验
+DEFAULT_IMAGE_MAX_BYTES = 20 * 1024 * 1024
+DEFAULT_IMAGE_MAX_PIXELS = 20_000_000
+MAX_VLM_SOURCE_BYTES = 64 * 1024 * 1024
 
 
-def _fetch_once(url, dest_base):
+def _fetch_once(url, dest_base, allowed_local_root=None, max_bytes=DEFAULT_IMAGE_MAX_BYTES,
+                max_pixels=DEFAULT_IMAGE_MAX_PIXELS):
     import requests
     from PIL import Image
     if url.startswith(LOCAL_PREFIX):
-        src = Path(url[len(LOCAL_PREFIX):])
-        if not src.exists():  # 缓存里的图被删了：重试没用，走补OCR重新生成
+        if allowed_local_root is None:
+            raise ImageFetchError("本地图片缺少允许的缓存目录", permanent=True, reocr=False)
+        root = Path(allowed_local_root).resolve()
+        src = Path(url[len(LOCAL_PREFIX):]).resolve()
+        if not src.is_relative_to(root):
+            raise ImageFetchError("本地图片路径超出课程缓存目录", permanent=True, reocr=False)
+        if not src.is_file():  # 缓存里的图被删了：重试没用，走补OCR重新生成
             raise ImageFetchError(f"本地缓存图片不存在：{src.name}", permanent=True)
+        if src.stat().st_size > max_bytes:
+            raise ImageFetchError(f"本地图片超过{max_bytes // (1024 * 1024)}MB上限", permanent=True, reocr=False)
         content = src.read_bytes()
     else:
         try:
-            r = requests.get(url, timeout=60)
+            r = requests.get(url, stream=True, timeout=60)
         except requests.RequestException as e:
             raise ImageFetchError(f"网络错误：{type(e).__name__}") from e
-        if r.status_code in DL_PERMANENT:
-            raise ImageFetchError(f"HTTP {r.status_code}（链接已失效）", permanent=True)
-        if r.status_code != 200:
-            raise ImageFetchError(f"HTTP {r.status_code}")
-        content = r.content
+        try:
+            if r.status_code in DL_PERMANENT:
+                raise ImageFetchError(f"HTTP {r.status_code}（链接已失效）", permanent=True)
+            if r.status_code != 200:
+                raise ImageFetchError(f"HTTP {r.status_code}")
+            raw_length = (getattr(r, "headers", {}) or {}).get("Content-Length")
+            try:
+                if raw_length and int(raw_length) > max_bytes:
+                    raise ImageFetchError(f"远程图片超过{max_bytes // (1024 * 1024)}MB上限", permanent=True, reocr=False)
+            except (TypeError, ValueError):
+                pass
+            chunks, total = [], 0
+            for chunk in r.iter_content(chunk_size=64 * 1024):
+                if not chunk:
+                    continue
+                total += len(chunk)
+                if total > max_bytes:
+                    raise ImageFetchError(f"远程图片超过{max_bytes // (1024 * 1024)}MB上限", permanent=True, reocr=False)
+                chunks.append(chunk)
+            content = b"".join(chunks)
+        finally:
+            close = getattr(r, "close", None)
+            if close:
+                close()
     try:
         img = Image.open(io.BytesIO(content))
-        img.verify()
+        width, height = img.size
+        if width * height > max_pixels:
+            raise ImageFetchError(f"图片像素超过{max_pixels:,}上限", permanent=True, reocr=False)
         fmt = img.format
+        img.verify()
     except Exception as e:  # noqa: BLE001
+        if isinstance(e, ImageFetchError):
+            raise
         raise ImageFetchError("下载内容不是有效图片") from e
     ext = {"PNG": ".png", "JPEG": ".jpg", "GIF": ".gif", "WEBP": ".webp", "BMP": ".bmp"}.get(fmt, ".png")
     dest = dest_base.with_suffix(ext)
     dest.parent.mkdir(parents=True, exist_ok=True)
-    dest.write_bytes(content)
+    atomic_write_bytes(dest, content)
     return dest
 
 
-def fetch_image(url, dest_base, attempts=3, wait=2):
+def fetch_image(url, dest_base, attempts=3, wait=2, allowed_local_root=None,
+                max_bytes=DEFAULT_IMAGE_MAX_BYTES, max_pixels=DEFAULT_IMAGE_MAX_PIXELS):
     """下载图片，按真实格式确定扩展名。返回(保存的路径, 重试次数)。
     超时、5xx、连接错误等重试，间隔wait、2*wait秒递增；403、404等链接失效直接抛出，不重试"""
     last = None
     for i in range(max(1, attempts)):
         try:
-            return _fetch_once(url, dest_base), i
+            return _fetch_once(url, dest_base, allowed_local_root, max_bytes, max_pixels), i
         except ImageFetchError as e:
             last = e
             if e.permanent or i + 1 >= attempts:
@@ -884,13 +1159,19 @@ class Vlm:
             self.max_attempts = max(1, int(cfg.get("max_attempts", 3)))
         except (TypeError, ValueError):
             self.max_attempts = 3
+        try:
+            self.max_image_bytes = max(1, min(200, int(float(cfg.get("max_image_mb", 8))))) * 1024 * 1024
+        except (TypeError, ValueError):
+            self.max_image_bytes = 8 * 1024 * 1024
+        try:
+            self.max_image_pixels = max(1_000_000, min(100_000_000, int(cfg.get("max_image_pixels", DEFAULT_IMAGE_MAX_PIXELS))))
+        except (TypeError, ValueError):
+            self.max_image_pixels = DEFAULT_IMAGE_MAX_PIXELS
         self.prompt = (SKILL_DIR / "assets" / "prompts" / "vlm-image.md").read_text(encoding="utf-8")
 
     def transcribe(self, path):
         import requests
-        raw = path.read_bytes()
-        mime = {".png": "image/png", ".jpg": "image/jpeg", ".gif": "image/gif", ".webp": "image/webp"}.get(
-            path.suffix.lower(), "image/png")
+        raw, mime = prepare_vlm_image(path, self.max_image_bytes, self.max_image_pixels)
         b64 = base64.b64encode(raw).decode("ascii")
         payload = {
             "model": self.cfg["model"],
@@ -918,6 +1199,42 @@ class Vlm:
                 if attempt + 1 < self.max_attempts:
                     time.sleep(2 * (attempt + 1))
         raise RuntimeError(str(last))
+
+
+def prepare_vlm_image(path, max_bytes, max_pixels):
+    """把图片限制在可控的请求体内，必要时按比例缩小并转成JPEG。"""
+    from PIL import Image
+    source_size = path.stat().st_size
+    if source_size > MAX_VLM_SOURCE_BYTES:
+        raise RuntimeError(f"原始图片超过{MAX_VLM_SOURCE_BYTES // (1024 * 1024)}MB安全上限")
+    raw = path.read_bytes()
+    with Image.open(io.BytesIO(raw)) as im:
+        width, height = im.size
+        if width * height <= max_pixels and len(raw) <= max_bytes:
+            mime = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg",
+                    ".gif": "image/gif", ".webp": "image/webp"}.get(path.suffix.lower(), "image/png")
+            return raw, mime
+        source = im.convert("RGB")
+        resample = getattr(getattr(Image, "Resampling", Image), "LANCZOS")
+        scale = min(1.0, (max_pixels / max(1, width * height)) ** 0.5)
+        for _ in range(8):
+            size = (max(1, int(width * scale)), max(1, int(height * scale)))
+            candidate = source.resize(size, resample) if size != (width, height) else source
+            for quality in (85, 70, 55, 40):
+                buf = io.BytesIO()
+                candidate.save(buf, format="JPEG", quality=quality, optimize=True)
+                if buf.tell() <= max_bytes:
+                    return buf.getvalue(), "image/jpeg"
+            scale *= 0.8
+    raise RuntimeError(f"图片压缩后仍超过{max_bytes // (1024 * 1024)}MB上限")
+
+
+def hash_file(path):
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1024 * 1024), b""):
+            h.update(chunk)
+    return h.hexdigest()
 
 
 def too_small(path, min_px):
@@ -977,7 +1294,7 @@ def assemble(mat, course_dir, manifest_imgs):
                 out.append(f"<!-- p.{p:03d} -->\n\n【资料缺失】本页解析失败，未能取得内容。")
                 failed_pages.append(p)
             continue
-        data = json.loads((course_dir / ch["cache"]).read_text(encoding="utf-8"))
+        data = read_cache(course_dir / ch["cache"])
         for pg in data["pages"]:
             orig = ch["pages"][pg["page_num"]]
             n_pages += 1
@@ -996,7 +1313,7 @@ def assemble(mat, course_dir, manifest_imgs):
                 e = manifest_imgs.get(key)
                 if not e or not e.get("file"):
                     return f"【图片缺失：{key}】"
-                s = f"![{key}]({media_rel}/{e['file']})"
+                s = f"![{key}]({media_rel}/{Path(e['file']).name})"
                 tx = vlm_text_block(e)
                 return s + ("\n\n" + tx if tx else "")
 
@@ -1013,7 +1330,7 @@ def assemble(mat, course_dir, manifest_imgs):
 
 
 def _dl_cfg(cfg):
-    """download配置：重试次数、并发数、连续几页补OCR后仍下载失败就停止补OCR。缺失或写错时用默认值"""
+    """download配置：重试、并发、补OCR阈值和图片资源上限。缺失或写错时用默认值"""
     d = cfg.get("download") or {}
 
     def num(k, default):
@@ -1021,8 +1338,20 @@ def _dl_cfg(cfg):
             return max(1, int(d.get(k, default)))
         except (TypeError, ValueError):
             return default
+    def mb(k, default):
+        try:
+            return max(1, min(200, int(float(d.get(k, default))))) * 1024 * 1024
+        except (TypeError, ValueError):
+            return default * 1024 * 1024
+    def pixels(k, default):
+        try:
+            return max(1_000_000, min(100_000_000, int(d.get(k, default))))
+        except (TypeError, ValueError):
+            return default
     return {"max_attempts": num("max_attempts", 3), "max_concurrency": num("max_concurrency", 4),
-            "max_reocr_failures": num("max_reocr_failures", 3)}
+            "max_reocr_failures": num("max_reocr_failures", 3),
+            "max_image_bytes": mb("max_image_mb", 20),
+            "max_image_pixels": pixels("max_image_pixels", DEFAULT_IMAGE_MAX_PIXELS)}
 
 
 def _pictures(pg, orig, base=None):
@@ -1042,6 +1371,34 @@ def _pictures(pg, orig, base=None):
         yield f"p{orig:03d}_{i:02d}", url
 
 
+def read_cache(cache_file):
+    """读取并做最小结构校验。损坏缓存会被删除，让下次运行重新解析该块。"""
+    cache_file = Path(cache_file)
+    try:
+        data = json.loads(cache_file.read_text(encoding="utf-8"))
+        if not isinstance(data, dict) or not isinstance(data.get("pages"), list):
+            raise ValueError("缓存缺少pages数组")
+        return data
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError, TypeError, ValueError) as e:
+        try:
+            cache_file.unlink(missing_ok=True)
+        except OSError:
+            pass
+        raise RuntimeError(f"缓存文件损坏，已删除并准备重新解析：{cache_file.name}（{str(e)[:120]}）") from e
+
+
+def safe_media_path(media_dir, file_name):
+    """把manifest里的图片文件名限制在当前课程媒体目录内。"""
+    if not isinstance(file_name, str) or not file_name:
+        raise ValueError("图片文件名为空")
+    root = Path(media_dir).resolve()
+    # manifest 可能在 Windows 生成后搬到 Linux，统一识别两种分隔符。
+    path = (root / file_name.replace("\\", "/")).resolve()
+    if not path.is_relative_to(root):
+        raise ValueError("图片路径超出课程媒体目录")
+    return path
+
+
 def _drain(futures, imgs, media_dir):
     """等线程池里的下载全部结束，把结果登记进manifest（只在主线程里改）。返回本批重试的次数"""
     retried = 0
@@ -1051,11 +1408,14 @@ def _drain(futures, imgs, media_dir):
             dest, n = fut.result()
             e["file"], e["error"] = dest.name, None
             e.pop("dl_failed", None)
+            e.pop("reocr", None)
             retried += n
         except ImageFetchError as ex:
             e["file"], e["error"], e["dl_failed"] = None, f"下载失败：{str(ex)[:150]}", True
+            e["reocr"] = ex.reocr
         except Exception as ex:  # noqa: BLE001
             e["file"], e["error"], e["dl_failed"] = None, f"下载失败：{str(ex)[:150]}", True
+            e["reocr"] = True
     futures.clear()
     return retried
 
@@ -1067,7 +1427,8 @@ def _reocr_failed_pages(mat, src_pdf, course_dir, work_dir, cfg, fitz, tier, sta
     imgs = mat.setdefault("images", {})
     media_dir = course_dir / "媒体" / mat["dirname"]
     dl = _dl_cfg(cfg)
-    bad_pages = sorted({int(k[1:4]) for k, e in imgs.items() if e.get("dl_failed")})
+    bad_pages = sorted({int(k[1:4]) for k, e in imgs.items()
+                        if e.get("dl_failed") and e.get("reocr", True)})
     consec = 0
     for n, pno in enumerate(bad_pages, 1):
         if consec >= dl["max_reocr_failures"]:
@@ -1089,7 +1450,7 @@ def _reocr_failed_pages(mat, src_pdf, course_dir, work_dir, cfg, fitz, tier, sta
             if len(res.get("pages", [])) != 1:
                 raise RuntimeError(f"返回{len(res.get('pages', []))}页，应为1页")
             cache_file = course_dir / ch["cache"]
-            data = json.loads(cache_file.read_text(encoding="utf-8"))
+            data = read_cache(cache_file)
             res["pages"][0]["page_num"] = idx
             data["pages"][idx] = res["pages"][0]
             # 新结果里图片的数量和顺序可能与第一次不同：先清掉这页的旧记录和旧文件，再按新结果登记
@@ -1097,7 +1458,7 @@ def _reocr_failed_pages(mat, src_pdf, course_dir, work_dir, cfg, fitz, tier, sta
                 f = imgs.pop(k).get("file")
                 if f:
                     (media_dir / f).unlink(missing_ok=True)
-            cache_file.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+            atomic_write_json(cache_file, data)
             futures = {}
             with ThreadPoolExecutor(max_workers=dl["max_concurrency"]) as pool:
                 for key, url in _pictures(res["pages"][0], pno, course_dir):
@@ -1105,7 +1466,9 @@ def _reocr_failed_pages(mat, src_pdf, course_dir, work_dir, cfg, fitz, tier, sta
                     if not url:
                         e["file"], e["error"] = None, "引擎未返回图片链接"
                         continue
-                    futures[key] = pool.submit(fetch_image, url, media_dir / key, dl["max_attempts"])
+                    futures[key] = pool.submit(
+                        fetch_image, url, media_dir / key, dl["max_attempts"], 2,
+                        course_dir / ".缓存", dl["max_image_bytes"], dl["max_image_pixels"])
                 stats["retried"] += _drain(futures, imgs, media_dir)
             still = any(e.get("dl_failed") for k, e in imgs.items() if k.startswith(f"p{pno:03d}_"))
             consec = consec + 1 if still else 0
@@ -1156,6 +1519,18 @@ def process_pdf_material(mat, src_pdf, pages, course_dir, work_dir, cfg, vlm, fi
             else:
                 new.append(ch)
         mat["chunks"] = new
+    for ch in mat["chunks"]:
+        if ch.get("status") != "ok":
+            continue
+        cache_file = course_dir / ch["cache"]
+        if not cache_file.exists():
+            ch["status"], ch["error"] = "pending", "缓存文件不存在，将重新解析"
+            continue
+        try:
+            read_cache(cache_file)
+        except RuntimeError as e:
+            ch["status"], ch["error"] = "pending", str(e)[:300]
+            log(f"  {ch['cache']}损坏，将重新解析该块")
     if save:
         save()
     imgs = mat.setdefault("images", {})
@@ -1166,12 +1541,17 @@ def process_pdf_material(mat, src_pdf, pages, course_dir, work_dir, cfg, vlm, fi
 
     def queue_downloads(ch):
         """把一个已解析的块里还没下载的图片交给线程池。线程只下载，不碰manifest"""
-        data = json.loads((course_dir / ch["cache"]).read_text(encoding="utf-8"))
+        data = read_cache(course_dir / ch["cache"])
         for pg in data["pages"]:
             orig = ch["pages"][pg["page_num"]]
             for key, url in _pictures(pg, orig, course_dir):
                 e = imgs.setdefault(key, {})
-                if key in futures or (e.get("file") and (media_dir / e["file"]).exists()):
+                try:
+                    current_file = safe_media_path(media_dir, e.get("file")) if e.get("file") else None
+                except ValueError:
+                    e["file"], e["error"] = None, "图片路径超出课程媒体目录"
+                    current_file = None
+                if key in futures or (current_file and current_file.exists()):
                     continue
                 have = _existing_image(media_dir, key)
                 if have:  # 上次下载完了但没登记就被中断：直接认，不用旧链接再下载
@@ -1181,7 +1561,9 @@ def process_pdf_material(mat, src_pdf, pages, course_dir, work_dir, cfg, vlm, fi
                 if not url:
                     e["file"], e["error"] = None, "引擎未返回图片链接"
                     continue
-                futures[key] = pool.submit(fetch_image, url, media_dir / key, dl["max_attempts"])
+                futures[key] = pool.submit(
+                    fetch_image, url, media_dir / key, dl["max_attempts"], 2,
+                    course_dir / ".缓存", dl["max_image_bytes"], dl["max_image_pixels"])
 
     # 上次已解析的块：缓存里的链接最旧，先下载（上次中断留下的缺图也在这里补），再去解析剩下的块
     for ch in mat["chunks"]:
@@ -1241,7 +1623,7 @@ def process_pdf_material(mat, src_pdf, pages, course_dir, work_dir, cfg, vlm, fi
                         level = try_level
             if len(res.get("pages", [])) != len(ch["pages"]):
                 raise RuntimeError(f"返回{len(res.get('pages', []))}页，应为{len(ch['pages'])}页")
-            cache_file.write_text(json.dumps(res, ensure_ascii=False), encoding="utf-8")
+            atomic_write_json(cache_file, res)
             ch["status"], ch["error"] = "ok", None
             ch["engine"], ch["seconds"] = used, round(time.time() - t0, 1)
             queue_downloads(ch)  # 图片链接刚拿到，马上下载，和后面块的OCR同时进行
@@ -1314,9 +1696,16 @@ def process_ipynb_material(mat, src, course_dir, cfg):
                     media_dir.mkdir(parents=True, exist_ok=True)
                     raw = d["image/png"]
                     raw = "".join(raw) if isinstance(raw, list) else raw
-                    (media_dir / f"{key}.png").write_bytes(base64.b64decode(raw))
-                    imgs.setdefault(key, {})["file"] = f"{key}.png"
-                    parts.append(f"![{key}](../媒体/{mat['dirname']}/{key}.png)\n\n@@IMG:{key}@@")
+                    decoded = base64.b64decode(raw)
+                    dl = _dl_cfg(cfg)
+                    if len(decoded) > dl["max_image_bytes"]:
+                        imgs.setdefault(key, {})["file"] = None
+                        imgs[key]["error"] = f"图片超过{dl['max_image_bytes'] // (1024 * 1024)}MB上限"
+                        parts.append(f"【图片过大，已跳过：{key}】")
+                    else:
+                        atomic_write_bytes(media_dir / f"{key}.png", decoded)
+                        imgs.setdefault(key, {})["file"] = f"{key}.png"
+                        parts.append(f"![{key}](../媒体/{mat['dirname']}/{key}.png)\n\n@@IMG:{key}@@")
                 elif "text/plain" in d:
                     txt = d["text/plain"]
                     parts.append("输出：\n```\n" + ("".join(txt) if isinstance(txt, list) else txt).rstrip() + "\n```")
@@ -1336,14 +1725,19 @@ def run_vlm(mat, course_dir, vlm, manifest, cfg):
             continue
         if e.get("vlm") in ("ok", "skipped"):
             continue
-        path = media_dir / e["file"]
+        try:
+            path = safe_media_path(media_dir, e["file"])
+        except ValueError as ex:
+            e["vlm"] = "failed"
+            e["vlm_error"] = str(ex)
+            continue
         if too_small(path, min_px):
             e["vlm"] = "skipped"
             continue
         if not vlm.enabled:
             e["vlm"] = "pending"
             continue
-        h = hashlib.sha256(path.read_bytes()).hexdigest()
+        h = hash_file(path)
         e["hash"] = h
         if h in cache:
             e["vlm"], e["text"] = "ok", cache[h]
@@ -1395,7 +1789,7 @@ def verify_and_summarize(mat, course_dir, expected_pages):
             broken += 1
             continue
         try:
-            with Image.open(media_dir / e["file"]) as im:
+            with Image.open(safe_media_path(media_dir, e["file"])) as im:
                 im.verify()
         except Exception:  # noqa: BLE001
             broken += 1
@@ -1437,7 +1831,7 @@ def estimate_offset(mat, course_dir):
         f = course_dir / ch["cache"]
         if not f.exists():
             continue
-        for pg in json.loads(f.read_text(encoding="utf-8"))["pages"]:
+        for pg in read_cache(f)["pages"]:
             pp = pg.get("printed_page")
             if pp and pp.isdigit():
                 cnt[ch["pages"][pg["page_num"]] - int(pp)] += 1
@@ -1481,11 +1875,26 @@ def result_line(info, secs):
     return f"资料{info['id']} 结束：" + "，".join(bits)
 
 
-def is_done(mat, draft_path, vlm):
+def is_done(mat, draft_path, vlm, course_dir=None):
     """这份资料是否已完整处理（草稿在、图片转写没有待补的）"""
     stale = {"failed", "pending"} if vlm.enabled else {"failed"}
-    return (mat.get("status") == "ok" and draft_path.exists()
-            and not any(e.get("vlm") in stale for e in mat.get("images", {}).values()))
+    if mat.get("status") != "ok" or not draft_path.exists():
+        return False
+    images = mat.get("images", {})
+    if not isinstance(images, dict):
+        return False
+    for e in images.values():
+        if not isinstance(e, dict):
+            return False
+        if e.get("vlm") in stale or not e.get("file"):
+            return False
+        if course_dir is not None:
+            try:
+                if not safe_media_path(course_dir / "媒体" / mat["dirname"], e["file"]).is_file():
+                    return False
+            except (KeyError, ValueError):
+                return False
+    return True
 
 
 def fmt_minutes(pages, engine):
@@ -1500,14 +1909,18 @@ def dry_run(files, types, course_dir, engine, vlm, fitz, sel, warnings):
     """只读预估：数每份资料的页数，按引擎速度估OCR耗时。不联网、不用key、不改manifest。
     Office文件要先转PDF才有页数，转出的PDF放进缓存，正式运行直接复用"""
     mpath = course_dir / "manifest.json"
-    manifest = json.loads(mpath.read_text(encoding="utf-8")) if mpath.exists() else {"materials": []}
+    manifest = read_manifest(mpath, {"materials": []})
     rows, total = [], 0
     for f, tp in zip(files, types):
         row = {"name": f.stem.strip(), "file": f.name, "type": TYPE_NAMES[tp], "format": f.suffix.lower().lstrip(".")}
         mat = next((m for m in manifest["materials"] if m["source"] == str(f)), None)
         draft = course_dir / "草稿" / f"{mat['dirname']}.md" if mat else None
         try:
-            if mat and is_done(mat, draft, vlm):
+            if mat and is_done(mat, draft, vlm, course_dir):
+                if sel and f.suffix.lower() not in {".ipynb"}:
+                    src_pdf = f if f.suffix.lower() == ".pdf" else cached_office_pdf(f, course_dir)
+                    with fitz.open(str(src_pdf)) as doc:
+                        select_pages(doc.page_count, sel, f.name)
                 row.update(status="跳过（已完成）", pages=mat.get("pages"), pages_to_ocr=0)
             elif f.suffix.lower() == ".ipynb":
                 nb = json.loads(f.read_text(encoding="utf-8"))
@@ -1518,7 +1931,7 @@ def dry_run(files, types, course_dir, engine, vlm, fitz, sel, warnings):
                 doc = fitz.open(str(src_pdf))
                 n = doc.page_count
                 doc.close()
-                pages = [p for p in (sel or range(1, n + 1)) if 1 <= p <= n]
+                pages = select_pages(n, sel, f.name)
                 chunks = (mat or {}).get("chunks") or []
                 if chunks:  # 之前处理过一部分，只算没完成的块
                     todo = sum(len(c["pages"]) for c in chunks
@@ -1561,9 +1974,10 @@ def main():
     ap.add_argument("--dry-run", action="store_true",
                     help="只预估不处理：输出每份资料的页数、引擎和OCR耗时范围；不联网、不改manifest、不生成config.json")
     args = ap.parse_args()
+    env_data_dir = os.environ.get("STUDY_BUDDY_DATA_DIR")
 
     if args.init_config:
-        data_dir = Path(args.data_dir).resolve() if args.data_dir else Path("study-buddy-data").resolve()
+        data_dir = Path(args.data_dir or env_data_dir or "study-buddy-data").resolve()
         _, created = load_config(data_dir)
         print(json.dumps({"data_dir": str(data_dir), "config": str(data_dir / "config.json"), "created": created},
                          ensure_ascii=False, indent=2))
@@ -1572,7 +1986,7 @@ def main():
         fail_env("需要传入资料文件和--course-dir（只生成配置文件时用--init-config）")
 
     course_dir = Path(args.course_dir).resolve()
-    data_dir = Path(args.data_dir).resolve() if args.data_dir else course_dir.parent
+    data_dir = Path(args.data_dir or env_data_dir).resolve() if (args.data_dir or env_data_dir) else course_dir.parent
     files = [Path(f).resolve() for f in args.files]
     for f in files:
         if not f.exists():
@@ -1584,6 +1998,10 @@ def main():
         types *= len(files)
     if len(types) != len(files) or any(t not in TYPE_NAMES for t in types):
         fail_env("--types应为material/textbook/past-exam/assignment，数量与files一致或只写一个")
+    try:
+        sel = parse_pages(args.pages) if args.pages else None
+    except ValueError as e:
+        fail_env(str(e))
 
     try:
         import pymupdf as fitz
@@ -1626,21 +2044,17 @@ def main():
     if args.dry_run:
         if not (data_dir / "config.json").exists():
             warnings.append("数据目录里还没有config.json，按模板默认值预估")
-        dry_run(files, types, course_dir, speed_engine, vlm, fitz, parse_pages(args.pages) if args.pages else None, warnings)
+        dry_run(files, types, course_dir, speed_engine, vlm, fitz, sel, warnings)
         sys.exit(0)
 
     course_dir.mkdir(parents=True, exist_ok=True)
     for sub in ("原始资料", "课程资料", "草稿", "媒体", "讲义"):
         (course_dir / sub).mkdir(exist_ok=True)
     mpath = course_dir / "manifest.json"
-    manifest = json.loads(mpath.read_text(encoding="utf-8")) if mpath.exists() else {"version": 1, "materials": []}
-    sel = parse_pages(args.pages) if args.pages else None
-
+    manifest = read_manifest(mpath, {"version": 1, "materials": []})
     def save_manifest():
-        """先写临时文件再替换，进程在写的过程中被杀也不会留下半截的manifest"""
-        tmp = mpath.with_suffix(".json.part")
-        tmp.write_text(json.dumps(manifest, ensure_ascii=False, indent=1), encoding="utf-8")
-        tmp.replace(mpath)
+        """原子写入manifest，进程在写的过程中被杀也不会留下半截文件"""
+        atomic_write_json(mpath, manifest)
 
     summary, any_problem = [], False
     for idx, (f, tp) in enumerate(zip(files, types), 1):
@@ -1659,7 +2073,7 @@ def main():
         work_dir.mkdir(parents=True, exist_ok=True)
         office_cache = None
 
-        if is_done(mat, draft_path, vlm):
+        if is_done(mat, draft_path, vlm, course_dir):
             progress(f"资料{mat['id']} 已完成，跳过")
             summary.append({"id": mat["id"], "name": mat["name"], "status": "skipped（已完成）",
                             "draft": f"草稿/{mat['dirname']}.md"})
@@ -1671,7 +2085,7 @@ def main():
                 run_vlm(mat, course_dir, vlm, manifest, cfg)
                 for key, e in mat["images"].items():
                     body = body.replace(f"@@IMG:{key}@@", vlm_text_block(e))
-                draft_path.write_text(body, encoding="utf-8")
+                atomic_write_text(draft_path, body)
                 mat["chunks"] = []
                 expected = mat["pages"]
                 info = verify_and_summarize(mat, course_dir, expected)
@@ -1683,15 +2097,13 @@ def main():
                 doc = fitz.open(str(src_pdf))
                 total = doc.page_count
                 doc.close()
-                pages = [p for p in (sel or range(1, total + 1)) if 1 <= p <= total]
-                if not pages:
-                    raise RuntimeError(f"没有可处理的页（共{total}页）")
+                pages = select_pages(total, sel, f.name)
                 mat["pages"], mat["selected_pages"] = len(pages), (sel and pages)
                 process_pdf_material(mat, src_pdf, pages, course_dir, work_dir, cfg, vlm, fitz, chain, start,
                                      save=save_manifest)
                 run_vlm(mat, course_dir, vlm, manifest, cfg)
                 md, n_pages, _ = assemble(mat, course_dir, mat["images"])
-                draft_path.write_text(md, encoding="utf-8")
+                atomic_write_text(draft_path, md)
                 info = verify_and_summarize(mat, course_dir, len(pages))
         except SystemExit:
             raise

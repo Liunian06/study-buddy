@@ -7,6 +7,7 @@
 用法：python scripts/check_env.py
 """
 import importlib.util
+import importlib.metadata
 import json
 import sys
 from pathlib import Path
@@ -14,8 +15,12 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from office_compat import IS_MAC, IS_WINDOWS, find_soffice, install_hint, progid_provider, wps_registered  # noqa: E402
 
-# 导入名 -> pip包名。这几个所有平台都必需
-REQUIRED = {"pymupdf": "pymupdf==2.0", "requests": "requests", "PIL": "pillow"}
+# 导入名 -> distribution、版本约束和安装名。这几个所有平台都必需。
+REQUIRED = {
+    "pymupdf": {"distribution": "PyMuPDF", "spec": "==2.0", "install": "pymupdf==2.0"},
+    "requests": {"distribution": "requests", "spec": "==2.34.2", "install": "requests==2.34.2"},
+    "PIL": {"distribution": "Pillow", "spec": "==13.0.0", "install": "pillow==13.0.0"},
+}
 
 
 def has_module(name):
@@ -23,6 +28,22 @@ def has_module(name):
         return importlib.util.find_spec(name) is not None
     except (ImportError, ValueError):
         return False
+
+
+def package_version(distribution):
+    try:
+        return importlib.metadata.version(distribution)
+    except importlib.metadata.PackageNotFoundError:
+        return None
+
+
+def version_matches(actual, spec):
+    """依赖约束目前只需要支持模板里的精确版本，避免引入packaging运行时依赖。"""
+    if not spec:
+        return True
+    if spec.startswith("=="):
+        return actual == spec[2:]
+    return True
 
 
 def office_installed():
@@ -49,11 +70,15 @@ def tex_engine():
 
 
 def main():
-    py_ok = sys.version_info >= (3, 10)
+    py_ok = sys.version_info >= (3, 11)
     plat = "Windows" if IS_WINDOWS else "macOS" if IS_MAC else "Linux"
     pip = "python -m pip" if IS_WINDOWS else "python3 -m pip"
 
-    missing = [pkg for mod, pkg in REQUIRED.items() if not has_module(mod)]
+    versions = {mod: package_version(info["distribution"]) for mod, info in REQUIRED.items()}
+    missing = []
+    for mod, info in REQUIRED.items():
+        if not has_module(mod) or not version_matches(versions[mod], info["spec"]):
+            missing.append(info["install"])
     pywin32 = IS_WINDOWS and has_module("win32com")
     office = office_installed()
     wps = wps_registered()
@@ -95,6 +120,7 @@ def main():
         "platform": plat, "python": ".".join(map(str, sys.version_info[:3])), "python_ok": py_ok,
         "missing_required": ({"packages": missing, "install": f"{pip} install {' '.join(missing)}"}
                              if missing else None),
+        "python_packages": versions,
         "found": {"office_com": {"pywin32": pywin32, **office} if IS_WINDOWS else None,
                   "wps_com": {"pywin32": pywin32, **wps} if IS_WINDOWS else None,
                   "libreoffice": soffice, "xelatex": xelatex},

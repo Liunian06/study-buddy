@@ -1,0 +1,52 @@
+name: Quality
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  quality:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            python: '3.11'
+          - os: ubuntu-latest
+            python: '3.12'
+          - os: windows-latest
+            python: '3.11'
+          - os: windows-latest
+            python: '3.12'
+          - os: macos-latest
+            python: '3.11'
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+          cache-dependency-path: .claude/skills/study-buddy/requirements.txt
+
+      - name: 检查 Python 脚本语法
+        run: python -m compileall -q .claude/skills/study-buddy/scripts
+
+      - name: 安装脚本运行依赖
+        run: python -m pip install --disable-pip-version-check -r .claude/skills/study-buddy/requirements.txt
+
+      - name: 运行无网络回归测试
+        run: python -m unittest discover -s tests -v
+
+      - name: 检查站点 JavaScript 语法
+        run: python -c "import subprocess; from pathlib import Path; [subprocess.run(['node', '--check', str(p)], check=True) for p in Path('site').rglob('*.js')]"
+
+      - name: 验证站点资源和版本注入
+        run: python .github/scripts/quality_site_smoke.py

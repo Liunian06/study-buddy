@@ -1,0 +1,4 @@
+# Runtime dependencies used by scripts in this skill
+PyMuPDF==2.0
+requests==2.34.2
+Pillow==13.0.0

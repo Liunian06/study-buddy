@@ -31,7 +31,7 @@
 请帮我安装 study-buddy 这个 skill，仓库地址：https://github.com/Liunian06/study-buddy
 
 1. 检查环境与当前目录：
-   - 检查当前系统（Windows、macOS、Linux 都支持）、是否已安装 Office（PowerPoint 和 Word）、WPS Office 或 LibreOffice（Windows 上三者有其一即可，macOS 和 Linux 需要 LibreOffice）、Python 版本是否 >= 3.10，以及是否可用 npx（Node.js >= 22.20）。系统、Office/WPS/LibreOffice 或 Python 任何一项不满足，先告诉我，不要自行安装；如果没有 npx，不阻塞安装，后续改用 GitHub Releases 发行包安装。
+   - 检查当前系统（Windows、macOS、Linux 都支持）、是否已安装 Office（PowerPoint 和 Word）、WPS Office 或 LibreOffice（Windows 上三者有其一即可，macOS 和 Linux 需要 LibreOffice）、Python 版本是否 >= 3.11，以及是否可用 npx（Node.js >= 22.20）。系统、Office/WPS/LibreOffice 或 Python 任何一项不满足，先告诉我，不要自行安装；如果没有 npx，不阻塞安装，后续改用 GitHub Releases 发行包安装。
    - 检查当前工作目录是不是空目录（可以忽略 .claude、.agents 这类 AI 助手自己生成的隐藏目录），以及路径是否像临时对话目录（例如包含时间戳、对话 ID，或位于客户端的临时工作区下），判断它是否像我长期使用的项目或课程文件夹。
 2. 推荐并确认安装位置（不要自动决定）：
    智能助手有时会默认新建一个临时空文件夹来处理任务，直接据“空目录”自动装在项目里会把 skill 装进一次性目录。请根据上一步对当前目录的检查结果，向我说明判断和理由，推荐一个最佳位置（当前目录看起来是临时对话目录、一次性目录，如路径含时间戳或对话 ID，或无法判断是不是我长期使用的目录时，默认推荐全局安装，并提醒我这里可能不是长期使用的文件夹），再让我从下面几种里选一个，确认后再执行安装：
@@ -54,7 +54,7 @@
 
 <br>
 
-支持 Windows、macOS 和 Linux。Windows 上装有 PowerPoint 和 Word 时默认用它们，没有时依次改用 WPS COM（WPS 文字 `KWPS.Application`、WPS 演示 `KWPP.Application`）和 LibreOffice；macOS 和 Linux 需要安装 [LibreOffice](https://www.libreoffice.org/)。另外需要 Python 3.10 及以上，以及支持 Skills 的 AI 编程助手（如 [Claude Code](https://claude.com/claude-code)）；使用 `npx` 安装需要 [Node.js](https://nodejs.org/) 22.20 及以上，没有 `npx` 或遇到 `npx` 安全扫描误报拦截时，可以直接从 Releases 下载最新 `study-buddy-v<版本号>.zip` 解压安装。
+支持 Windows、macOS 和 Linux。Windows 上装有 PowerPoint 和 Word 时默认用它们，没有时依次改用 WPS COM（WPS 文字 `KWPS.Application`、WPS 演示 `KWPP.Application`）和 LibreOffice；macOS 和 Linux 需要安装 [LibreOffice](https://www.libreoffice.org/)。另外需要 Python 3.11 及以上，以及支持 Skills 的 AI 编程助手（如 [Claude Code](https://claude.com/claude-code)）；使用 `npx` 安装需要 [Node.js](https://nodejs.org/) 22.20 及以上，没有 `npx` 或遇到 `npx` 安全扫描误报拦截时，可以直接从 Releases 下载最新 `study-buddy-v<版本号>.zip` 解压安装。
 
 1. 安装 skill，按提示选择你使用的 AI 编程助手。装在哪里看你自己的情况：
 
@@ -76,13 +76,15 @@ npx skills add Liunian06/study-buddy --skill study-buddy -g
 
 ```bash
 # Windows
-python -m pip install pymupdf==2.0 pywin32==312 requests pillow
+python -m pip install -r .claude/skills/study-buddy/requirements-windows.txt
 
 # macOS、Linux（不装 pywin32）
-python3 -m pip install pymupdf==2.0 requests pillow
+python3 -m pip install -r .claude/skills/study-buddy/requirements.txt
 ```
 
 3. 在 AI 编程助手里说一句“帮我初始化”，它会检查环境，在工作目录下建好 `study-buddy-data/` 并生成 `config.json`。按 setup.md 自己填好 OCR 引擎和 VLM 服务的 key，不填 VLM 也能用，只是图片不会被转写。
+
+如果经常切换 AI 对话或工作目录，可以先设置环境变量 `STUDY_BUDDY_DATA_DIR` 指向一个固定的数据目录。`ocr_cli.py` 也支持显式传入 `--data-dir`，命令行参数优先级最高。
 
 4. 可选：要整理考试提纲（开卷提纲、小抄、闭卷背诵稿），需要安装 TeX，装完重开终端。不整理提纲可以不装：
 

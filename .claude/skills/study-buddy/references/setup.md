@@ -12,7 +12,7 @@ Windows上三者（Office、WPS、LibreOffice）都没有时，转换步骤报�
 ## 环境要求
 
 - Windows 10/11（本机验证），或macOS、Linux。Windows上建议安装Office（PowerPoint和Word，本机验证版本为16.0），没装Office或COM失败时会改用WPS Office（下载 https://www.wps.cn ）或LibreOffice：Windows `winget install TheDocumentFoundation.LibreOffice`，macOS `brew install --cask libreoffice`，Linux `sudo apt install libreoffice`
-- Python 3.10以上（本机验证版本为3.14）
+- Python 3.11以上（本机验证版本为3.14）
 - OCR引擎有三家供应商：Paddle（百度，PaddleOCR-VL-1.8）、OXR（SoMark）、MinerU，key互不通用。默认用Paddle。没填某家的key时，该家只能用免费或免登录的接口（OXR免费接口、MinerU轻量接口），Paddle没有免费路径。
 - 自动选择和失败退路用同一条优先级链：**paddle key → oxr key（商业版）→ mineru key（精准解析）→ oxr免费接口 → mineru免登录轻量接口**。没填key的档位跳过（oxr免费接口、mineru轻量接口不需要key，永远在链里）；运行从第一个可用的档位开始，某一档失败时依次退到后面的档位，退用的原因记在摘要的`warnings`里。用`--engine`切换起点，或在`config.json`里写`engine`：
 
@@ -31,14 +31,16 @@ Windows上三者（Office、WPS、LibreOffice）都没有时，转换步骤报�
 Windows：
 
 ```bash
-python -m pip install pymupdf==2.0 pywin32==312 requests pillow
+python -m pip install -r requirements-windows.txt
 ```
 
 macOS、Linux（不装`pywin32`，它只有Windows能装）：
 
 ```bash
-python3 -m pip install pymupdf==2.0 requests pillow
+python3 -m pip install -r requirements.txt
 ```
+
+skill目录里的`requirements.txt`锁定脚本运行依赖版本；Windows上需要Office或WPS COM时再使用同目录的`requirements-windows.txt`，其中包含锁定版本的`pywin32`。部署环境应优先从这些文件安装，避免不同机器自动解析到不同版本。
 
 ### LibreOffice（macOS、Linux必需；Windows没有Office时需要）
 
@@ -76,7 +78,7 @@ sudo apt install texlive-xetex texlive-lang-chinese   # Linux
 python scripts/check_env.py      # macOS、Linux用python3
 ```
 
-输出JSON：`platform`、`python_ok`、`missing_required`（缺的必需Python包和安装命令）、`found`（找到的LibreOffice、xelatex等路径）、`capabilities`（转PPT、转DOC、编译提纲能不能用）、`missing_optional`（缺失项、影响和安装命令）。退出码：0没有缺必需依赖，1缺必需的Python包，2Python低于3.10。Windows上没装`pywin32`不算缺必需依赖，只要有LibreOffice，转换功能都能用。
+输出JSON：`platform`、`python_ok`、`python_packages`（实际安装版本）、`missing_required`（缺失或版本不匹配的必需Python包和安装命令）、`found`（找到的LibreOffice、xelatex等路径）、`capabilities`（转PPT、转DOC、编译提纲能不能用）、`missing_optional`（缺失项、影响和安装命令）。退出码：0没有缺必需依赖，1缺少必需包或版本不匹配，2Python低于3.11。Windows上没装`pywin32`不算缺必需依赖，只要有LibreOffice，转换功能都能用。
 
 也可以手动验证。Windows：
 
@@ -116,11 +118,15 @@ python3 -c "import pymupdf, requests, PIL; print('ok')" && soffice --version
 | `vlm.model` | 模型名，必须支持图片输入；模板里是示例`gpt-4o` |
 | `vlm.api_key` | 用户自己填写的key。模板里是示例值`sk-123`，保留示例值时视为没填，VLM不启用 |
 | `vlm.min_image_pixels` | 图片最短边小于这个值时视为图标，跳过转写，默认64 |
+| `vlm.max_image_mb` | 发给VLM的单张图片请求体上限，默认8MB；超过时自动按比例缩小并转成JPEG，压缩后仍超限则标记失败；原始文件超过64MB会直接拒绝 |
+| `vlm.max_image_pixels` | 发给VLM的单张图片像素上限，默认20000000；超过时先按比例缩小 |
 | `vlm.max_concurrency` | 同时在途的VLM请求数上限，默认10，用线程池实现（不是分批）；服务商限流（HTTP 429）时调小，最小为1 |
 | `vlm.max_attempts` | 单张图片请求失败后的重试上限，按总尝试次数计（含第一次），默认3，最小为1（不重试）；两次尝试之间依次等2秒、4秒 |
 | `download.max_attempts` | OCR引擎返回的图片链接下载失败后的重试上限，按总尝试次数计，默认3；403、404、410等说明链接已失效的状态不重试，直接补OCR |
 | `download.max_concurrency` | 同时下载的图片数，默认4。下载和后面块的OCR同时进行 |
 | `download.max_reocr_failures` | 连续这么多页单页补OCR后图片仍下载失败，就停止补OCR，默认3。这种情况多半是网络问题而不是链接过期，继续补只会白白消耗额度 |
+| `download.max_image_mb` | 下载图片的单文件上限，默认20MB；超过上限的本地文件或HTTP响应会拒绝并记录失败，不会反复消耗OCR额度 |
+| `download.max_image_pixels` | 下载图片的像素上限，默认20000000，用于防止异常大图造成内存压力 |
 
 - 图片转写用的固定指令在[vlm-image.md](../assets/prompts/vlm-image.md)，由脚本直接读取；想调整转写风格时改这个文件
 - agent不会询问key，也不读取`config.json`或复述任何key（包括`vlm.api_key`、`paddle.api_key`、`oxr.api_key`和`mineru.api_key`）；脚本的日志和输出里不出现key
@@ -141,10 +147,10 @@ python3 -c "import pymupdf, requests, PIL; print('ok')" && soffice --version
 |---|---|
 | `files` | 一个或多个文件（ppt、pptx、doc、docx、pdf、ipynb），按传入顺序编号 |
 | `--course-dir` | 课程文件夹，输出写在这里 |
-| `--data-dir` | 放`config.json`的数据目录，默认是课程文件夹的上一级；与`--init-config`一起用时默认是当前目录下的`study-buddy-data/` |
+| `--data-dir` | 放`config.json`的数据目录，默认是课程文件夹的上一级；也可以用环境变量`STUDY_BUDDY_DATA_DIR`固定跨对话目录；与`--init-config`一起用时默认是当前目录下的`study-buddy-data/` |
 | `--init-config` | 只生成`config.json`（已存在不覆盖）然后退出，不需要传资料文件和`--course-dir` |
 | `--types` | `material`课件/参考资料、`textbook`教材、`past-exam`往年题、`assignment`作业要求；逗号分隔与文件一一对应，或只写一个应用到全部 |
-| `--pages` | 只处理指定页（1起，如`10,17,20-22`），用于测试 |
+| `--pages` | 只处理指定页（1起，如`10,17,20-22`），用于测试；页码必须是正整数或正整数区间，不能倒序、超出资料页数或一次选择超过100000页，错误时退出码为2 |
 | `--engine` | `paddle`、`oxr`或`mineru`，默认取`config.json`的`engine`，没写则用`paddle`。优先级链是paddle key → oxr key → mineru key → oxr免费接口 → mineru轻量接口：默认引擎是paddle但没填key时，从链上第一个可用的档位开始并在摘要的`warnings`里提示；`--engine oxr`或`mineru`从该家在链里最靠前的可用档位开始（有key用key，没有用免费或免登录接口）；运行中某一档失败，依次退到后面的档位；显式`--engine paddle`又没有key则报错退出，不悄悄换引擎 |
 | `--keep-temp` | 保留临时PDF和切块 |
 | `--dry-run` | 只预估不处理，输出每份资料的页数、将用的引擎和OCR耗时范围，然后退出（退出码0）。不联网、不用key、不改`manifest.json`、不生成`config.json` |
@@ -154,11 +160,12 @@ python3 -c "import pymupdf, requests, PIL; print('ok')" && soffice --version
 - 摘要里已完成的资料标“跳过（已完成）”，中断过的标“续跑”，只算没完成的块；ipynb不走OCR，只报单元格数
 
 - 退出码：0全部成功；1部分失败（某块解析失败、图片下载失败或图片转写失败），重新运行只会重试失败的部分；2参数或环境错误
-- 图片下载：OCR引擎返回的图片是临时链接，会过期。每解析完一块就马上下载该块的图片，和后面块的OCR同时进行，不等整份资料解析完。下载失败先重试（`download.max_attempts`）；仍失败，或链接已失效（403、404等），就对这一页单独再请求一次OCR拿新链接，再下载。补OCR在主流程里串行做，因为免费OXR同一时间只处理一个任务；每页最多补一次。上次中断留下的“已解析但缺图”的块，重新运行时会先下载，不重新OCR
+- 图片下载：OCR引擎返回的图片是临时链接，会过期。每解析完一块就马上下载该块的图片，和后面块的OCR同时进行，不等整份资料解析完。下载失败先重试（`download.max_attempts`）；仍失败，或链接已失效（403、404等），就对这一页单独再请求一次OCR拿新链接，再下载。补OCR在主流程里串行做，因为免费OXR同一时间只处理一个任务；每页最多补一次。`local:`图片只允许读取课程目录下的`.缓存/`，不会跟随路径穿越或指向外部文件。上次中断留下的“已解析但缺图”的块，重新运行时会先下载，不重新OCR
 - 摘要里的`image_download`：`retries`是重试成功的次数，`reocr_pages`是补过OCR的页码，`reocr_stopped`为真表示因连续失败停止了补OCR，`failed`是最终仍没下载下来的图片数。`reocr_stopped`为真或`failed`不为0时，先检查网络、代理和防火墙，再重新运行；补OCR会消耗OCR额度，所以不要反复重跑
 - 脚本异常退出（出现Python traceback，或退出码不是上面列出的值）不在这些约定内：按[qa.md](qa.md)整理问题描述，并按[community.md](community.md)给出反馈群二维码（过期后是作者的微信二维码）和Issues链接
 - 已完成的资料会自动跳过；配置好VLM后重新运行，只补转写没转写的图
 - 断点续传：每个块解析完（成功或失败）就保存进度，所以脚本被中断（报错退出，或被强杀、断电、后台任务被取消）后重新运行，已解析完的块不会重新OCR，已下载的图片也不会重新下载，只丢弃中断时正在进行、还没返回结果的那一块。唯一的例外是Paddle已提交但还没出结果的任务：任务编号不保存，重跑会重新提交，这一块的额度会再用一次
+- 块缓存、manifest、草稿和图片都用同目录临时文件原子替换；如果发现旧缓存是半截或不是合法JSON，会自动删除并只重新解析对应块
 - 输出：stdout是JSON摘要，每份资料的状态、页数、图片数、已转写和未转写数、草稿路径、失败页码；stderr是进度日志
 - 进度实时输出到stderr，进度行统一带`[进度]`前缀，内容有：
   - 每份资料开始和结束，结束行含状态、页数、失败页、图片情况和用时

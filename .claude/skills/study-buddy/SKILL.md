@@ -106,7 +106,7 @@ study-buddy/
     └── check_update.py                   # 版本更新检测（由ocr_cli.py、compile_tex.py在结束时调用）
 ```
 
-用户数据保存在`<工作目录>/study-buddy-data/`，结构如下：
+用户数据默认保存在`<工作目录>/study-buddy-data/`，也可以设置`STUDY_BUDDY_DATA_DIR`把数据固定到跨对话的持久目录；命令行显式传入`--data-dir`时优先使用命令行路径。目录结构如下：
 
 ```
 study-buddy-data/
@@ -174,7 +174,7 @@ study-buddy-data/
 
 ## 全局规则
 
-- 数据目录：所有产出放进`<工作目录>/study-buddy-data/`，不写到别处。课程文件夹命名、章节编号、覆写规则统一按[data-layout.md](references/data-layout.md)。原件放在课程文件夹的`原始资料/`，只读不改；整理后的副本放`课程资料/`
+- 数据目录：默认所有产出放进`<工作目录>/study-buddy-data/`，也可用`STUDY_BUDDY_DATA_DIR`固定跨对话目录，或用`--data-dir`显式指定；课程文件夹命名、章节编号、覆写规则统一按[data-layout.md](references/data-layout.md)。原件放在课程文件夹的`原始资料/`，只读不改；整理后的副本放`课程资料/`
 - 目标按课程区分：默认保过，不追求真正学懂，学习上只做拿分必需的部分；用户可以把某门课设成“高分（目标分N）”，建课时问一次，学期中随时可以改。所有课先排到保过线，剩余时间再分给高分课。用户交来的作业类任务不论目标都做满。依据和算法见[score-strategy.md](references/score-strategy.md)
 - 评分构成是可选信息：学期末才最终评定，什么时候给都行。建课、资料整理、首次使用时不问、不催；用户给了就记进该课的`课程信息.md`。有没有它，每项任务都做满，它只用来算离目标差多少和排优先级
 - 语言：讲义和对话用简体中文。作业、论文、pre用什么语言提交，每一次提交前都问用户，不沿用上次的答案；过程中的底稿一律用中文，翻译放在最后一步。细则见[deliverables.md](references/deliverables.md)

@@ -5,6 +5,8 @@
 !LICENSE
 !.github/
 !site/
+!tests/
+!tests/**
 !.claude/
 .claude/*
 !.claude/skills/
