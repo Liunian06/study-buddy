@@ -883,6 +883,7 @@ class ImageFetchError(Exception):
 LOCAL_PREFIX = "local:"  # MinerU的图片随结果包一起下来，存在课程文件夹的.缓存/里，“下载”就是复制并校验
 DEFAULT_IMAGE_MAX_BYTES = 20 * 1024 * 1024
 DEFAULT_IMAGE_MAX_PIXELS = 20_000_000
+MAX_VLM_SOURCE_BYTES = 64 * 1024 * 1024
 
 
 def _fetch_once(url, dest_base, allowed_local_root=None, max_bytes=DEFAULT_IMAGE_MAX_BYTES,
@@ -1024,6 +1025,9 @@ class Vlm:
 def prepare_vlm_image(path, max_bytes, max_pixels):
     """把图片限制在可控的请求体内，必要时按比例缩小并转成JPEG。"""
     from PIL import Image
+    source_size = path.stat().st_size
+    if source_size > MAX_VLM_SOURCE_BYTES:
+        raise RuntimeError(f"原始图片超过{MAX_VLM_SOURCE_BYTES // (1024 * 1024)}MB安全上限")
     raw = path.read_bytes()
     with Image.open(io.BytesIO(raw)) as im:
         width, height = im.size
@@ -1512,9 +1516,16 @@ def process_ipynb_material(mat, src, course_dir, cfg):
                     media_dir.mkdir(parents=True, exist_ok=True)
                     raw = d["image/png"]
                     raw = "".join(raw) if isinstance(raw, list) else raw
-                    atomic_write_bytes(media_dir / f"{key}.png", base64.b64decode(raw))
-                    imgs.setdefault(key, {})["file"] = f"{key}.png"
-                    parts.append(f"![{key}](../媒体/{mat['dirname']}/{key}.png)\n\n@@IMG:{key}@@")
+                    decoded = base64.b64decode(raw)
+                    dl = _dl_cfg(cfg)
+                    if len(decoded) > dl["max_image_bytes"]:
+                        imgs.setdefault(key, {})["file"] = None
+                        imgs[key]["error"] = f"图片超过{dl['max_image_bytes'] // (1024 * 1024)}MB上限"
+                        parts.append(f"【图片过大，已跳过：{key}】")
+                    else:
+                        atomic_write_bytes(media_dir / f"{key}.png", decoded)
+                        imgs.setdefault(key, {})["file"] = f"{key}.png"
+                        parts.append(f"![{key}](../媒体/{mat['dirname']}/{key}.png)\n\n@@IMG:{key}@@")
                 elif "text/plain" in d:
                     txt = d["text/plain"]
                     parts.append("输出：\n```\n" + ("".join(txt) if isinstance(txt, list) else txt).rstrip() + "\n```")

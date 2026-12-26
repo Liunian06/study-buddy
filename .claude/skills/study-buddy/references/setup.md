@@ -116,7 +116,7 @@ python3 -c "import pymupdf, requests, PIL; print('ok')" && soffice --version
 | `vlm.model` | 模型名，必须支持图片输入；模板里是示例`gpt-4o` |
 | `vlm.api_key` | 用户自己填写的key。模板里是示例值`sk-123`，保留示例值时视为没填，VLM不启用 |
 | `vlm.min_image_pixels` | 图片最短边小于这个值时视为图标，跳过转写，默认64 |
-| `vlm.max_image_mb` | 发给VLM的单张图片请求体上限，默认8MB；超过时自动按比例缩小并转成JPEG，压缩后仍超限则标记失败 |
+| `vlm.max_image_mb` | 发给VLM的单张图片请求体上限，默认8MB；超过时自动按比例缩小并转成JPEG，压缩后仍超限则标记失败；原始文件超过64MB会直接拒绝 |
 | `vlm.max_image_pixels` | 发给VLM的单张图片像素上限，默认20000000；超过时先按比例缩小 |
 | `vlm.max_concurrency` | 同时在途的VLM请求数上限，默认10，用线程池实现（不是分批）；服务商限流（HTTP 429）时调小，最小为1 |
 | `vlm.max_attempts` | 单张图片请求失败后的重试上限，按总尝试次数计（含第一次），默认3，最小为1（不重试）；两次尝试之间依次等2秒、4秒 |
