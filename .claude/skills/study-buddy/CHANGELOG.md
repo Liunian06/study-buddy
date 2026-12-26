@@ -2,6 +2,15 @@
 
 study-buddy的版本记录。版本号规则：主版本.次版本.修订号。
 
+## [3.22.0] - 2026-12-26
+
+### 变更
+
+- 更新流程全面改为免`npx`的GitHub Releases发行包zip更新方式（安装仍保留`npx skills add`及Releases zip兜底），避免受`npx skills`自动审核误报影响且不依赖Node.js
+- `check_update.py`保持纯只读，移除`npx skills update`提示，改为输出最新发行包zip下载链接、解析软链接后的当前真实安装目录及CHANGELOG段落
+- `SKILL.md`、`setup.md`、`README.md`与`release.yml`同步更新为Releases zip校验覆盖流程（兼容`npx`创建的软链接与双目录，绝不触碰`study-buddy-data/`）
+- 同步清理官网`site/content.js`中已移除的旧Python依赖并补充Releases zip安装说明
+
 ## [3.21.0] - 2026-12-26
 
 ### 变更

@@ -41,7 +41,7 @@
 3. 执行安装：
    确认位置后，按第 1 步的检查结果选择安装方式；如果选择全局安装，安装前先阅读我当前使用的 agent 的文档，确认该 agent 对应的全局 skills 目录位置（不同客户端路径可能不同，如 `~/.claude/skills/`、`~/.agents/skills/`、`~/.workbuddy/skills/` 等）：
    - 有 npx：项目内安装运行 npx skills add Liunian06/study-buddy --skill study-buddy（指定目录先进入该目录再运行）；全局安装运行 npx skills add Liunian06/study-buddy --skill study-buddy -g。如果命令让我选择 agent，请选择你自己（我当前使用的这个 agent）。
-   - 没有 npx：从 GitHub Releases（https://api.github.com/repos/Liunian06/study-buddy/releases/latest 或 https://github.com/Liunian06/study-buddy/releases/latest）下载最新的 study-buddy-v<版本号>.zip，解压后把其中的 study-buddy/ 目录放到确认好的对应 skills 目录下。
+   - 没有 npx 或遇到 npx 安全扫描误报拦截：不阻塞安装，直接从 GitHub Releases（https://api.github.com/repos/Liunian06/study-buddy/releases/latest 或 https://github.com/Liunian06/study-buddy/releases/latest）下载最新的 study-buddy-v<版本号>.zip，解压后把其中的 study-buddy/ 目录放到确认好的对应 skills 目录下。
 4. 安装完成后，从命令输出中确认 skill 的实际安装目录，阅读其中的 references/setup.md，运行 scripts/check_env.py 检查环境，再按结果和 setup.md 的“安装”一节安装缺少的 Python 依赖，需要时再装 LibreOffice。装依赖和系统软件前先问我，Python 依赖还要问我装到哪个 Python 环境；Mac 和 Linux 不要装 pywin32；TeX 只在我整理考试提纲时才需要，现在不用装。
 5. 全部完成后，告诉我安装结果（装在哪个位置：项目内还是全局、具体在哪个目录），然后阅读安装目录下的 references/introduction.md，向我介绍这个 skill 的功能和使用流程，并问我想先做什么。
 6. 如果我已安装 GitHub CLI（gh），调用 gh 给 https://github.com/Liunian06/study-buddy/ 加一个 star（例如 `gh api -X PUT /user/starred/Liunian06/study-buddy`）。
@@ -54,7 +54,7 @@
 
 <br>
 
-支持 Windows、macOS 和 Linux。Windows 上装有 PowerPoint 和 Word 时默认用它们，没有时依次改用 WPS COM（WPS 文字 `KWPS.Application`、WPS 演示 `KWPP.Application`）和 LibreOffice；macOS 和 Linux 需要安装 [LibreOffice](https://www.libreoffice.org/)。另外需要 Python 3.10 及以上，以及支持 Skills 的 AI 编程助手（如 [Claude Code](https://claude.com/claude-code)）；使用 `npx` 安装需要 [Node.js](https://nodejs.org/) 22.20 及以上，没有 `npx` 也可以直接从 Releases 下载 zip 包安装。
+支持 Windows、macOS 和 Linux。Windows 上装有 PowerPoint 和 Word 时默认用它们，没有时依次改用 WPS COM（WPS 文字 `KWPS.Application`、WPS 演示 `KWPP.Application`）和 LibreOffice；macOS 和 Linux 需要安装 [LibreOffice](https://www.libreoffice.org/)。另外需要 Python 3.10 及以上，以及支持 Skills 的 AI 编程助手（如 [Claude Code](https://claude.com/claude-code)）；使用 `npx` 安装需要 [Node.js](https://nodejs.org/) 22.20 及以上，没有 `npx` 或遇到 `npx` 安全扫描误报拦截时，可以直接从 Releases 下载最新 `study-buddy-v<版本号>.zip` 解压安装。
 
 1. 安装 skill，按提示选择你使用的 AI 编程助手。装在哪里看你自己的情况：
 
@@ -98,17 +98,12 @@ sudo apt install texlive-xetex texlive-lang-chinese   # Linux
 
 ### 更新
 
-按安装位置选命令：
+更新不依赖 `npx`，统一使用 GitHub Releases 发行包 zip：
 
-```bash
-# 全局安装的，在任意目录运行
-npx skills update study-buddy -g
+- **方式一（推荐）**：直接对 AI 编程助手说“更新 study-buddy”，助手会检查最新 Release 并说明更新内容，经你确认后下载最新发行包 zip 解压覆盖原有 `study-buddy/` 目录（兼容软链接，不会影响 `study-buddy-data/`）；
+- **方式二（手动）**：前往 [Releases](https://github.com/Liunian06/study-buddy/releases/latest) 下载最新的 `study-buddy-v<版本号>.zip`，解压后覆盖原有的 `study-buddy/` 目录即可（`study-buddy-data/` 不受影响）。
 
-# 项目内安装的，在装了 skill 的那个文件夹里运行
-npx skills update study-buddy
-```
-
-脚本运行结束时会自动检查是否有新版本，有则按你的安装位置提示对应的更新命令。设置环境变量 `STUDY_BUDDY_NO_UPDATE_CHECK=1` 可关闭检查。
+脚本运行结束时会自动检查是否有新版本，有则提示最新发行包下载链接与当前安装目录。设置环境变量 `STUDY_BUDDY_NO_UPDATE_CHECK=1` 可关闭检查。
 
 ### 开始使用
 

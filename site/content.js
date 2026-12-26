@@ -102,8 +102,8 @@ window.SITE_CONTENT = {
     intro: "同时修好几门课，只想每门都及格：整理课件、规划每周、带学、速通、做作业。",
     sections: [
       { h: "适合谁用", p: ["同时修多门晦涩课程、只想用最少时间及格的大学生（个别课想冲高分也可以单独设目标）", "老师发了大量课件，不知道从哪看起", "要做pre、课程论文、case study等作业"] },
-      { h: "安装", p: ["支持 Windows、macOS 和 Linux：Windows 上有 PowerPoint、Word 时默认用它们，没有时依次改用 WPS COM 和 LibreOffice；macOS 和 Linux 需要安装 LibreOffice。另外需要 Node.js 22.20 及以上，Python 3.10 及以上，以及支持 Skills 的 AI 编程助手（如 Claude Code）。", "推荐直接把仓库 README 里的安装提示词发给你的助手，它会自动安装并检查环境。"], code: "npx skills add Liunian06/study-buddy --skill study-buddy -g" },
-      { h: "安装 Python 依赖", p: ["在你的助手确认过的 Python 环境里运行（macOS、Linux 去掉 pywin32==312）："], code: "python -m pip install pymupdf==2.0 pywin32==312 requests python-docx==1.2.0 python-pptx==1.0.2 markdown-it-py pillow" },
+      { h: "安装", p: ["支持 Windows、macOS 和 Linux：Windows 上有 PowerPoint、Word 时默认用它们，没有时依次改用 WPS COM 和 LibreOffice；macOS 和 Linux 需要安装 LibreOffice。另外需要 Node.js 22.20 及以上，Python 3.10 及以上，以及支持 Skills 的 AI 编程助手（如 Claude Code）。", "推荐直接把仓库 README 里的安装提示词发给你的助手，它会自动安装并检查环境。没有 Node.js/npx 或遇到误报拦截时，也可以直接从 GitHub Releases 下载 zip 包解压到助手的 skills 目录。"], code: "npx skills add Liunian06/study-buddy --skill study-buddy -g" },
+      { h: "安装 Python 依赖", p: ["在你的助手确认过的 Python 环境里运行（macOS、Linux 去掉 pywin32==312）："], code: "python -m pip install pymupdf==2.0 pywin32==312 requests pillow" },
       { h: "使用流程", steps: [
         ["初始化", "说一句“帮我初始化”，助手检查环境、建好数据目录并生成配置文件，你自己填 key"],
         ["整理资料", "把课件、教材、往年题放进该课的“原始资料”文件夹，确认范围后，助手复制改名到“课程资料”并转成讲义"],

@@ -23,8 +23,7 @@ from typing import Optional, Tuple
 
 REPO = "Liunian06/study-buddy"
 LATEST_API = f"https://api.github.com/repos/{REPO}/releases/latest"
-UPDATE_COMMAND_GLOBAL = "npx skills update study-buddy -g"
-UPDATE_COMMAND_PROJECT = "npx skills update study-buddy"
+RELEASE_ZIP_URL = f"https://github.com/{REPO}/releases/download/v{{version}}/study-buddy-v{{version}}.zip"
 
 # 按最新版本的 tag 取 CHANGELOG，和发布出去的 skill 完全一致（main 上可能已经有还没发布的改动）
 CHANGELOG_URL = f"https://raw.githubusercontent.com/{REPO}/{{tag}}/.claude/skills/study-buddy/CHANGELOG.md"
@@ -56,25 +55,9 @@ def read_local_version() -> Optional[str]:
     return None
 
 
-def install_root() -> Optional[Path]:
-    """skill 装在 <根>/.<agent>/skills/study-buddy/ 下时返回 <根>；目录结构不符返回 None。"""
-    try:
-        skill_dir = Path(__file__).resolve().parent.parent
-        return skill_dir.parent.parent.parent
-    except OSError:
-        return None
-
-
-def update_command() -> Tuple[str, Optional[Path]]:
-    """按安装位置给出更新命令。根目录是用户主目录说明是全局安装（带 -g）；
-    否则是项目内安装，命令要在该项目目录下运行，返回这个目录。"""
-    root = install_root()
-    try:
-        if root is not None and not os.path.samefile(root, Path.home()):
-            return UPDATE_COMMAND_PROJECT, root
-    except OSError:
-        pass
-    return UPDATE_COMMAND_GLOBAL, None
+def install_dir() -> Path:
+    """返回当前 skill 解析软链接后的真实物理目录（study-buddy/）。"""
+    return Path(__file__).resolve().parent.parent
 
 
 def _load_cache() -> dict:
@@ -186,22 +169,23 @@ def check_update(
     local_t, latest_t = parse_version(local), parse_version(latest)
     if not local_t or not latest_t or latest_t <= local_t:
         return None
-    command, project_dir = update_command()
-    where = f"（在 {project_dir} 目录下运行，这个 skill 装在项目里）" if project_dir else ""
-    if latest_t[0] == local_t[0]:
-        auto = "请先把更新内容和更新命令告诉用户，经用户确认后再运行，不要自动更新。"
-    else:
-        auto = ("主版本升级，可能有不兼容的变更，请先把更新内容和更新命令告诉用户，"
-                "用户同意后再运行，不要自动更新。")
     latest_s, local_s = ".".join(map(str, latest_t)), ".".join(map(str, local_t))
+    zip_url = RELEASE_ZIP_URL.format(version=latest_s)
+    target_dir = install_dir()
+    if latest_t[0] == local_t[0]:
+        auto = "请先把更新内容、发行包下载链接和更新方式告诉用户，经用户确认后再执行，不要自动更新。"
+    else:
+        auto = "主版本升级，可能有不兼容的变更，请先把更新内容、发行包下载链接和更新方式告诉用户，用户同意后再执行，不要自动更新。"
     text = changelog_text if changelog_text is not None else fetch_changelog(f"v{latest_s}")
     notes = changelog_between(text, local_t, latest_t) if text else ""
     message = (
         f"[更新提示] study-buddy 有新版本 v{latest_s}（当前 v{local_s}）。\n"
-        f"更新命令：{command}{where}\n"
+        f"发行包下载：{zip_url}\n"
+        f"当前安装目录：{target_dir}\n"
         f"更新内容链接：https://github.com/{REPO}/releases/tag/v{latest_s}\n"
-        f"{auto}\n"
-        f"更新只替换 skill 本身，工作目录里的 study-buddy-data/ 不受影响。"
+        f"更新方式：经用户确认后，下载上述发行包zip解压校验，替换当前安装目录中的study-buddy文件"
+        f"（不删除软链接本身，也不影响工作目录里的study-buddy-data/）。\n"
+        f"{auto}"
     )
     if notes:  # 取不到就只给链接，和以前一样
         message += f"\n\n更新内容（v{local_s} 之后到 v{latest_s} 的 CHANGELOG，新的在前）：\n{notes}"

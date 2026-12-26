@@ -184,7 +184,7 @@ python3 -c "import pymupdf, requests, PIL; print('ok')" && soffice --version
 
 ### 版本更新检测
 
-`ocr_cli.py`、`compile_tex.py`运行结束时，会调用`check_update.py`查询GitHub上最新的Release；有新版本时在stderr提示更新命令，同时附上本地版本之后到最新版本之间所有版本的CHANGELOG段落（按最新版本的tag从GitHub取，新的在前，最多约6000字，超出截断；取不到时只给Release链接）：检测到新版本时不自动更新，先告诉用户更新内容和更新命令，用户同意后再执行（主版本升级时额外提醒可能有不兼容的变更）。每次对话第一次用到本skill时，助手也会先运行一次`python scripts/check_update.py`。脚本按自己所在位置判断安装方式：装在用户主目录下（全局安装）提示`npx skills update study-buddy -g`；装在其他文件夹里（项目内安装）提示不带`-g`的`npx skills update study-buddy`，并写明要在哪个文件夹里运行。请求超时2秒，结果缓存（成功24小时、失败6小时）；断网、被限流等任何查询失败都不提示，不影响脚本结果。设置环境变量`STUDY_BUDDY_NO_UPDATE_CHECK=1`可关闭更新检测。
+`ocr_cli.py`、`compile_tex.py`运行结束时，会调用`check_update.py`查询GitHub上最新的Release；有新版本时在stderr输出GitHub Releases发行包zip下载链接、解析软链接后的当前真实安装目录，以及本地版本之后到最新版本之间所有版本的CHANGELOG段落（按最新版本的tag从GitHub取，新的在前，最多约6000字，超出截断；取不到时只给Release链接）。检测到新版本时不自动更新，先告诉用户更新内容、发行包下载链接和更新方式，经用户确认后再由助手（或用户手动）下载最新zip解压校验并替换真实安装目录（不依赖`npx`，兼容软链接，不影响`study-buddy-data/`；主版本升级时额外提醒可能有不兼容的变更）。每次对话第一次用到本skill时，助手也会先运行一次`python scripts/check_update.py`。`check_update.py`本身保持纯只读，请求超时2秒，结果缓存（成功24小时、失败6小时）；断网、被限流等任何查询失败都不提示，不影响脚本结果。设置环境变量`STUDY_BUDDY_NO_UPDATE_CHECK=1`可关闭更新检测。
 
 ## 网络与权限
 
