@@ -84,6 +84,8 @@ python3 -m pip install pymupdf==2.0 requests pillow
 
 3. 在 AI 编程助手里说一句“帮我初始化”，它会检查环境，在工作目录下建好 `study-buddy-data/` 并生成 `config.json`。按 setup.md 自己填好 OCR 引擎和 VLM 服务的 key，不填 VLM 也能用，只是图片不会被转写。
 
+如果经常切换 AI 对话或工作目录，可以先设置环境变量 `STUDY_BUDDY_DATA_DIR` 指向一个固定的数据目录。`ocr_cli.py` 也支持显式传入 `--data-dir`，命令行参数优先级最高。
+
 4. 可选：要整理考试提纲（开卷提纲、小抄、闭卷背诵稿），需要安装 TeX，装完重开终端。不整理提纲可以不装：
 
 ```bash

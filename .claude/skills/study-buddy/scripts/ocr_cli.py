@@ -13,9 +13,11 @@ import base64
 import hashlib
 import io
 import json
+import os
 import re
 import shutil
 import sys
+import tempfile
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -80,6 +82,43 @@ class Heartbeat:
 def fail_env(msg):
     log(f"环境或参数错误：{msg}")
     sys.exit(2)
+
+
+def atomic_write_text(path, text):
+    """在同一目录写临时文件并原子替换，避免中断留下半截 JSON 或 Markdown。"""
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp_name = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".part", dir=path.parent)
+    tmp = Path(tmp_name)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="") as f:
+            f.write(text)
+            f.flush()
+            os.fsync(f.fileno())
+        tmp.replace(path)
+    except Exception:
+        tmp.unlink(missing_ok=True)
+        raise
+
+
+def atomic_write_json(path, value):
+    atomic_write_text(path, json.dumps(value, ensure_ascii=False, indent=1))
+
+
+def atomic_write_bytes(path, data):
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp_name = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".part", dir=path.parent)
+    tmp = Path(tmp_name)
+    try:
+        with os.fdopen(fd, "wb") as f:
+            f.write(data)
+            f.flush()
+            os.fsync(f.fileno())
+        tmp.replace(path)
+    except Exception:
+        tmp.unlink(missing_ok=True)
+        raise
 
 
 def safe_name(s):
@@ -835,52 +874,88 @@ DL_PERMANENT = {401, 403, 404, 410}  # 这几种状态说明链接已失效，�
 class ImageFetchError(Exception):
     """图片下载失败。permanent为真表示链接已失效（403、404等），重试无用"""
 
-    def __init__(self, msg, permanent=False):
+    def __init__(self, msg, permanent=False, reocr=True):
         super().__init__(msg)
         self.permanent = permanent
+        self.reocr = reocr
 
 
 LOCAL_PREFIX = "local:"  # MinerU的图片随结果包一起下来，存在课程文件夹的.缓存/里，“下载”就是复制并校验
+DEFAULT_IMAGE_MAX_BYTES = 20 * 1024 * 1024
+DEFAULT_IMAGE_MAX_PIXELS = 20_000_000
 
 
-def _fetch_once(url, dest_base):
+def _fetch_once(url, dest_base, allowed_local_root=None, max_bytes=DEFAULT_IMAGE_MAX_BYTES,
+                max_pixels=DEFAULT_IMAGE_MAX_PIXELS):
     import requests
     from PIL import Image
     if url.startswith(LOCAL_PREFIX):
-        src = Path(url[len(LOCAL_PREFIX):])
-        if not src.exists():  # 缓存里的图被删了：重试没用，走补OCR重新生成
+        if allowed_local_root is None:
+            raise ImageFetchError("本地图片缺少允许的缓存目录", permanent=True, reocr=False)
+        root = Path(allowed_local_root).resolve()
+        src = Path(url[len(LOCAL_PREFIX):]).resolve()
+        if not src.is_relative_to(root):
+            raise ImageFetchError("本地图片路径超出课程缓存目录", permanent=True, reocr=False)
+        if not src.is_file():  # 缓存里的图被删了：重试没用，走补OCR重新生成
             raise ImageFetchError(f"本地缓存图片不存在：{src.name}", permanent=True)
+        if src.stat().st_size > max_bytes:
+            raise ImageFetchError(f"本地图片超过{max_bytes // (1024 * 1024)}MB上限", permanent=True, reocr=False)
         content = src.read_bytes()
     else:
         try:
-            r = requests.get(url, timeout=60)
+            r = requests.get(url, stream=True, timeout=60)
         except requests.RequestException as e:
             raise ImageFetchError(f"网络错误：{type(e).__name__}") from e
-        if r.status_code in DL_PERMANENT:
-            raise ImageFetchError(f"HTTP {r.status_code}（链接已失效）", permanent=True)
-        if r.status_code != 200:
-            raise ImageFetchError(f"HTTP {r.status_code}")
-        content = r.content
+        try:
+            if r.status_code in DL_PERMANENT:
+                raise ImageFetchError(f"HTTP {r.status_code}（链接已失效）", permanent=True)
+            if r.status_code != 200:
+                raise ImageFetchError(f"HTTP {r.status_code}")
+            raw_length = (getattr(r, "headers", {}) or {}).get("Content-Length")
+            try:
+                if raw_length and int(raw_length) > max_bytes:
+                    raise ImageFetchError(f"远程图片超过{max_bytes // (1024 * 1024)}MB上限", permanent=True, reocr=False)
+            except (TypeError, ValueError):
+                pass
+            chunks, total = [], 0
+            for chunk in r.iter_content(chunk_size=64 * 1024):
+                if not chunk:
+                    continue
+                total += len(chunk)
+                if total > max_bytes:
+                    raise ImageFetchError(f"远程图片超过{max_bytes // (1024 * 1024)}MB上限", permanent=True, reocr=False)
+                chunks.append(chunk)
+            content = b"".join(chunks)
+        finally:
+            close = getattr(r, "close", None)
+            if close:
+                close()
     try:
         img = Image.open(io.BytesIO(content))
-        img.verify()
+        width, height = img.size
+        if width * height > max_pixels:
+            raise ImageFetchError(f"图片像素超过{max_pixels:,}上限", permanent=True, reocr=False)
         fmt = img.format
+        img.verify()
     except Exception as e:  # noqa: BLE001
+        if isinstance(e, ImageFetchError):
+            raise
         raise ImageFetchError("下载内容不是有效图片") from e
     ext = {"PNG": ".png", "JPEG": ".jpg", "GIF": ".gif", "WEBP": ".webp", "BMP": ".bmp"}.get(fmt, ".png")
     dest = dest_base.with_suffix(ext)
     dest.parent.mkdir(parents=True, exist_ok=True)
-    dest.write_bytes(content)
+    atomic_write_bytes(dest, content)
     return dest
 
 
-def fetch_image(url, dest_base, attempts=3, wait=2):
+def fetch_image(url, dest_base, attempts=3, wait=2, allowed_local_root=None,
+                max_bytes=DEFAULT_IMAGE_MAX_BYTES, max_pixels=DEFAULT_IMAGE_MAX_PIXELS):
     """下载图片，按真实格式确定扩展名。返回(保存的路径, 重试次数)。
     超时、5xx、连接错误等重试，间隔wait、2*wait秒递增；403、404等链接失效直接抛出，不重试"""
     last = None
     for i in range(max(1, attempts)):
         try:
-            return _fetch_once(url, dest_base), i
+            return _fetch_once(url, dest_base, allowed_local_root, max_bytes, max_pixels), i
         except ImageFetchError as e:
             last = e
             if e.permanent or i + 1 >= attempts:
@@ -904,13 +979,19 @@ class Vlm:
             self.max_attempts = max(1, int(cfg.get("max_attempts", 3)))
         except (TypeError, ValueError):
             self.max_attempts = 3
+        try:
+            self.max_image_bytes = max(1, min(200, int(float(cfg.get("max_image_mb", 8))))) * 1024 * 1024
+        except (TypeError, ValueError):
+            self.max_image_bytes = 8 * 1024 * 1024
+        try:
+            self.max_image_pixels = max(1_000_000, min(100_000_000, int(cfg.get("max_image_pixels", DEFAULT_IMAGE_MAX_PIXELS))))
+        except (TypeError, ValueError):
+            self.max_image_pixels = DEFAULT_IMAGE_MAX_PIXELS
         self.prompt = (SKILL_DIR / "assets" / "prompts" / "vlm-image.md").read_text(encoding="utf-8")
 
     def transcribe(self, path):
         import requests
-        raw = path.read_bytes()
-        mime = {".png": "image/png", ".jpg": "image/jpeg", ".gif": "image/gif", ".webp": "image/webp"}.get(
-            path.suffix.lower(), "image/png")
+        raw, mime = prepare_vlm_image(path, self.max_image_bytes, self.max_image_pixels)
         b64 = base64.b64encode(raw).decode("ascii")
         payload = {
             "model": self.cfg["model"],
@@ -938,6 +1019,39 @@ class Vlm:
                 if attempt + 1 < self.max_attempts:
                     time.sleep(2 * (attempt + 1))
         raise RuntimeError(str(last))
+
+
+def prepare_vlm_image(path, max_bytes, max_pixels):
+    """把图片限制在可控的请求体内，必要时按比例缩小并转成JPEG。"""
+    from PIL import Image
+    raw = path.read_bytes()
+    with Image.open(io.BytesIO(raw)) as im:
+        width, height = im.size
+        if width * height <= max_pixels and len(raw) <= max_bytes:
+            mime = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg",
+                    ".gif": "image/gif", ".webp": "image/webp"}.get(path.suffix.lower(), "image/png")
+            return raw, mime
+        source = im.convert("RGB")
+        resample = getattr(getattr(Image, "Resampling", Image), "LANCZOS")
+        scale = min(1.0, (max_pixels / max(1, width * height)) ** 0.5)
+        for _ in range(8):
+            size = (max(1, int(width * scale)), max(1, int(height * scale)))
+            candidate = source.resize(size, resample) if size != (width, height) else source
+            for quality in (85, 70, 55, 40):
+                buf = io.BytesIO()
+                candidate.save(buf, format="JPEG", quality=quality, optimize=True)
+                if buf.tell() <= max_bytes:
+                    return buf.getvalue(), "image/jpeg"
+            scale *= 0.8
+    raise RuntimeError(f"图片压缩后仍超过{max_bytes // (1024 * 1024)}MB上限")
+
+
+def hash_file(path):
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1024 * 1024), b""):
+            h.update(chunk)
+    return h.hexdigest()
 
 
 def too_small(path, min_px):
@@ -997,7 +1111,7 @@ def assemble(mat, course_dir, manifest_imgs):
                 out.append(f"<!-- p.{p:03d} -->\n\n【资料缺失】本页解析失败，未能取得内容。")
                 failed_pages.append(p)
             continue
-        data = json.loads((course_dir / ch["cache"]).read_text(encoding="utf-8"))
+        data = read_cache(course_dir / ch["cache"])
         for pg in data["pages"]:
             orig = ch["pages"][pg["page_num"]]
             n_pages += 1
@@ -1016,7 +1130,7 @@ def assemble(mat, course_dir, manifest_imgs):
                 e = manifest_imgs.get(key)
                 if not e or not e.get("file"):
                     return f"【图片缺失：{key}】"
-                s = f"![{key}]({media_rel}/{e['file']})"
+                s = f"![{key}]({media_rel}/{Path(e['file']).name})"
                 tx = vlm_text_block(e)
                 return s + ("\n\n" + tx if tx else "")
 
@@ -1033,7 +1147,7 @@ def assemble(mat, course_dir, manifest_imgs):
 
 
 def _dl_cfg(cfg):
-    """download配置：重试次数、并发数、连续几页补OCR后仍下载失败就停止补OCR。缺失或写错时用默认值"""
+    """download配置：重试、并发、补OCR阈值和图片资源上限。缺失或写错时用默认值"""
     d = cfg.get("download") or {}
 
     def num(k, default):
@@ -1041,8 +1155,20 @@ def _dl_cfg(cfg):
             return max(1, int(d.get(k, default)))
         except (TypeError, ValueError):
             return default
+    def mb(k, default):
+        try:
+            return max(1, min(200, int(float(d.get(k, default))))) * 1024 * 1024
+        except (TypeError, ValueError):
+            return default * 1024 * 1024
+    def pixels(k, default):
+        try:
+            return max(1_000_000, min(100_000_000, int(d.get(k, default))))
+        except (TypeError, ValueError):
+            return default
     return {"max_attempts": num("max_attempts", 3), "max_concurrency": num("max_concurrency", 4),
-            "max_reocr_failures": num("max_reocr_failures", 3)}
+            "max_reocr_failures": num("max_reocr_failures", 3),
+            "max_image_bytes": mb("max_image_mb", 20),
+            "max_image_pixels": pixels("max_image_pixels", DEFAULT_IMAGE_MAX_PIXELS)}
 
 
 def _pictures(pg, orig, base=None):
@@ -1062,6 +1188,33 @@ def _pictures(pg, orig, base=None):
         yield f"p{orig:03d}_{i:02d}", url
 
 
+def read_cache(cache_file):
+    """读取并做最小结构校验。损坏缓存会被删除，让下次运行重新解析该块。"""
+    cache_file = Path(cache_file)
+    try:
+        data = json.loads(cache_file.read_text(encoding="utf-8"))
+        if not isinstance(data, dict) or not isinstance(data.get("pages"), list):
+            raise ValueError("缓存缺少pages数组")
+        return data
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError, TypeError, ValueError) as e:
+        try:
+            cache_file.unlink(missing_ok=True)
+        except OSError:
+            pass
+        raise RuntimeError(f"缓存文件损坏，已删除并准备重新解析：{cache_file.name}（{str(e)[:120]}）") from e
+
+
+def safe_media_path(media_dir, file_name):
+    """把manifest里的图片文件名限制在当前课程媒体目录内。"""
+    if not isinstance(file_name, str) or not file_name:
+        raise ValueError("图片文件名为空")
+    root = Path(media_dir).resolve()
+    path = (root / file_name).resolve()
+    if not path.is_relative_to(root):
+        raise ValueError("图片路径超出课程媒体目录")
+    return path
+
+
 def _drain(futures, imgs, media_dir):
     """等线程池里的下载全部结束，把结果登记进manifest（只在主线程里改）。返回本批重试的次数"""
     retried = 0
@@ -1071,11 +1224,14 @@ def _drain(futures, imgs, media_dir):
             dest, n = fut.result()
             e["file"], e["error"] = dest.name, None
             e.pop("dl_failed", None)
+            e.pop("reocr", None)
             retried += n
         except ImageFetchError as ex:
             e["file"], e["error"], e["dl_failed"] = None, f"下载失败：{str(ex)[:150]}", True
+            e["reocr"] = ex.reocr
         except Exception as ex:  # noqa: BLE001
             e["file"], e["error"], e["dl_failed"] = None, f"下载失败：{str(ex)[:150]}", True
+            e["reocr"] = True
     futures.clear()
     return retried
 
@@ -1087,7 +1243,8 @@ def _reocr_failed_pages(mat, src_pdf, course_dir, work_dir, cfg, fitz, tier, sta
     imgs = mat.setdefault("images", {})
     media_dir = course_dir / "媒体" / mat["dirname"]
     dl = _dl_cfg(cfg)
-    bad_pages = sorted({int(k[1:4]) for k, e in imgs.items() if e.get("dl_failed")})
+    bad_pages = sorted({int(k[1:4]) for k, e in imgs.items()
+                        if e.get("dl_failed") and e.get("reocr", True)})
     consec = 0
     for n, pno in enumerate(bad_pages, 1):
         if consec >= dl["max_reocr_failures"]:
@@ -1109,7 +1266,7 @@ def _reocr_failed_pages(mat, src_pdf, course_dir, work_dir, cfg, fitz, tier, sta
             if len(res.get("pages", [])) != 1:
                 raise RuntimeError(f"返回{len(res.get('pages', []))}页，应为1页")
             cache_file = course_dir / ch["cache"]
-            data = json.loads(cache_file.read_text(encoding="utf-8"))
+            data = read_cache(cache_file)
             res["pages"][0]["page_num"] = idx
             data["pages"][idx] = res["pages"][0]
             # 新结果里图片的数量和顺序可能与第一次不同：先清掉这页的旧记录和旧文件，再按新结果登记
@@ -1117,7 +1274,7 @@ def _reocr_failed_pages(mat, src_pdf, course_dir, work_dir, cfg, fitz, tier, sta
                 f = imgs.pop(k).get("file")
                 if f:
                     (media_dir / f).unlink(missing_ok=True)
-            cache_file.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+            atomic_write_json(cache_file, data)
             futures = {}
             with ThreadPoolExecutor(max_workers=dl["max_concurrency"]) as pool:
                 for key, url in _pictures(res["pages"][0], pno, course_dir):
@@ -1125,7 +1282,9 @@ def _reocr_failed_pages(mat, src_pdf, course_dir, work_dir, cfg, fitz, tier, sta
                     if not url:
                         e["file"], e["error"] = None, "引擎未返回图片链接"
                         continue
-                    futures[key] = pool.submit(fetch_image, url, media_dir / key, dl["max_attempts"])
+                    futures[key] = pool.submit(
+                        fetch_image, url, media_dir / key, dl["max_attempts"], 2,
+                        course_dir / ".缓存", dl["max_image_bytes"], dl["max_image_pixels"])
                 stats["retried"] += _drain(futures, imgs, media_dir)
             still = any(e.get("dl_failed") for k, e in imgs.items() if k.startswith(f"p{pno:03d}_"))
             consec = consec + 1 if still else 0
@@ -1176,6 +1335,18 @@ def process_pdf_material(mat, src_pdf, pages, course_dir, work_dir, cfg, vlm, fi
             else:
                 new.append(ch)
         mat["chunks"] = new
+    for ch in mat["chunks"]:
+        if ch.get("status") != "ok":
+            continue
+        cache_file = course_dir / ch["cache"]
+        if not cache_file.exists():
+            ch["status"], ch["error"] = "pending", "缓存文件不存在，将重新解析"
+            continue
+        try:
+            read_cache(cache_file)
+        except RuntimeError as e:
+            ch["status"], ch["error"] = "pending", str(e)[:300]
+            log(f"  {ch['cache']}损坏，将重新解析该块")
     if save:
         save()
     imgs = mat.setdefault("images", {})
@@ -1186,12 +1357,17 @@ def process_pdf_material(mat, src_pdf, pages, course_dir, work_dir, cfg, vlm, fi
 
     def queue_downloads(ch):
         """把一个已解析的块里还没下载的图片交给线程池。线程只下载，不碰manifest"""
-        data = json.loads((course_dir / ch["cache"]).read_text(encoding="utf-8"))
+        data = read_cache(course_dir / ch["cache"])
         for pg in data["pages"]:
             orig = ch["pages"][pg["page_num"]]
             for key, url in _pictures(pg, orig, course_dir):
                 e = imgs.setdefault(key, {})
-                if key in futures or (e.get("file") and (media_dir / e["file"]).exists()):
+                try:
+                    current_file = safe_media_path(media_dir, e.get("file")) if e.get("file") else None
+                except ValueError:
+                    e["file"], e["error"] = None, "图片路径超出课程媒体目录"
+                    current_file = None
+                if key in futures or (current_file and current_file.exists()):
                     continue
                 have = _existing_image(media_dir, key)
                 if have:  # 上次下载完了但没登记就被中断：直接认，不用旧链接再下载
@@ -1201,7 +1377,9 @@ def process_pdf_material(mat, src_pdf, pages, course_dir, work_dir, cfg, vlm, fi
                 if not url:
                     e["file"], e["error"] = None, "引擎未返回图片链接"
                     continue
-                futures[key] = pool.submit(fetch_image, url, media_dir / key, dl["max_attempts"])
+                futures[key] = pool.submit(
+                    fetch_image, url, media_dir / key, dl["max_attempts"], 2,
+                    course_dir / ".缓存", dl["max_image_bytes"], dl["max_image_pixels"])
 
     # 上次已解析的块：缓存里的链接最旧，先下载（上次中断留下的缺图也在这里补），再去解析剩下的块
     for ch in mat["chunks"]:
@@ -1261,7 +1439,7 @@ def process_pdf_material(mat, src_pdf, pages, course_dir, work_dir, cfg, vlm, fi
                         level = try_level
             if len(res.get("pages", [])) != len(ch["pages"]):
                 raise RuntimeError(f"返回{len(res.get('pages', []))}页，应为{len(ch['pages'])}页")
-            cache_file.write_text(json.dumps(res, ensure_ascii=False), encoding="utf-8")
+            atomic_write_json(cache_file, res)
             ch["status"], ch["error"] = "ok", None
             ch["engine"], ch["seconds"] = used, round(time.time() - t0, 1)
             queue_downloads(ch)  # 图片链接刚拿到，马上下载，和后面块的OCR同时进行
@@ -1334,7 +1512,7 @@ def process_ipynb_material(mat, src, course_dir, cfg):
                     media_dir.mkdir(parents=True, exist_ok=True)
                     raw = d["image/png"]
                     raw = "".join(raw) if isinstance(raw, list) else raw
-                    (media_dir / f"{key}.png").write_bytes(base64.b64decode(raw))
+                    atomic_write_bytes(media_dir / f"{key}.png", base64.b64decode(raw))
                     imgs.setdefault(key, {})["file"] = f"{key}.png"
                     parts.append(f"![{key}](../媒体/{mat['dirname']}/{key}.png)\n\n@@IMG:{key}@@")
                 elif "text/plain" in d:
@@ -1356,14 +1534,19 @@ def run_vlm(mat, course_dir, vlm, manifest, cfg):
             continue
         if e.get("vlm") in ("ok", "skipped"):
             continue
-        path = media_dir / e["file"]
+        try:
+            path = safe_media_path(media_dir, e["file"])
+        except ValueError as ex:
+            e["vlm"] = "failed"
+            e["vlm_error"] = str(ex)
+            continue
         if too_small(path, min_px):
             e["vlm"] = "skipped"
             continue
         if not vlm.enabled:
             e["vlm"] = "pending"
             continue
-        h = hashlib.sha256(path.read_bytes()).hexdigest()
+        h = hash_file(path)
         e["hash"] = h
         if h in cache:
             e["vlm"], e["text"] = "ok", cache[h]
@@ -1415,7 +1598,7 @@ def verify_and_summarize(mat, course_dir, expected_pages):
             broken += 1
             continue
         try:
-            with Image.open(media_dir / e["file"]) as im:
+            with Image.open(safe_media_path(media_dir, e["file"])) as im:
                 im.verify()
         except Exception:  # noqa: BLE001
             broken += 1
@@ -1457,7 +1640,7 @@ def estimate_offset(mat, course_dir):
         f = course_dir / ch["cache"]
         if not f.exists():
             continue
-        for pg in json.loads(f.read_text(encoding="utf-8"))["pages"]:
+        for pg in read_cache(f)["pages"]:
             pp = pg.get("printed_page")
             if pp and pp.isdigit():
                 cnt[ch["pages"][pg["page_num"]] - int(pp)] += 1
@@ -1581,9 +1764,10 @@ def main():
     ap.add_argument("--dry-run", action="store_true",
                     help="只预估不处理：输出每份资料的页数、引擎和OCR耗时范围；不联网、不改manifest、不生成config.json")
     args = ap.parse_args()
+    env_data_dir = os.environ.get("STUDY_BUDDY_DATA_DIR")
 
     if args.init_config:
-        data_dir = Path(args.data_dir).resolve() if args.data_dir else Path("study-buddy-data").resolve()
+        data_dir = Path(args.data_dir or env_data_dir or "study-buddy-data").resolve()
         _, created = load_config(data_dir)
         print(json.dumps({"data_dir": str(data_dir), "config": str(data_dir / "config.json"), "created": created},
                          ensure_ascii=False, indent=2))
@@ -1592,7 +1776,7 @@ def main():
         fail_env("需要传入资料文件和--course-dir（只生成配置文件时用--init-config）")
 
     course_dir = Path(args.course_dir).resolve()
-    data_dir = Path(args.data_dir).resolve() if args.data_dir else course_dir.parent
+    data_dir = Path(args.data_dir or env_data_dir).resolve() if (args.data_dir or env_data_dir) else course_dir.parent
     files = [Path(f).resolve() for f in args.files]
     for f in files:
         if not f.exists():
@@ -1659,10 +1843,8 @@ def main():
     mpath = course_dir / "manifest.json"
     manifest = json.loads(mpath.read_text(encoding="utf-8")) if mpath.exists() else {"version": 1, "materials": []}
     def save_manifest():
-        """先写临时文件再替换，进程在写的过程中被杀也不会留下半截的manifest"""
-        tmp = mpath.with_suffix(".json.part")
-        tmp.write_text(json.dumps(manifest, ensure_ascii=False, indent=1), encoding="utf-8")
-        tmp.replace(mpath)
+        """原子写入manifest，进程在写的过程中被杀也不会留下半截文件"""
+        atomic_write_json(mpath, manifest)
 
     summary, any_problem = [], False
     for idx, (f, tp) in enumerate(zip(files, types), 1):
@@ -1693,7 +1875,7 @@ def main():
                 run_vlm(mat, course_dir, vlm, manifest, cfg)
                 for key, e in mat["images"].items():
                     body = body.replace(f"@@IMG:{key}@@", vlm_text_block(e))
-                draft_path.write_text(body, encoding="utf-8")
+                atomic_write_text(draft_path, body)
                 mat["chunks"] = []
                 expected = mat["pages"]
                 info = verify_and_summarize(mat, course_dir, expected)
@@ -1711,7 +1893,7 @@ def main():
                                      save=save_manifest)
                 run_vlm(mat, course_dir, vlm, manifest, cfg)
                 md, n_pages, _ = assemble(mat, course_dir, mat["images"])
-                draft_path.write_text(md, encoding="utf-8")
+                atomic_write_text(draft_path, md)
                 info = verify_and_summarize(mat, course_dir, len(pages))
         except SystemExit:
             raise

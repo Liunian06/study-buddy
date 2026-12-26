@@ -1,12 +1,16 @@
 import pathlib
 import sys
+import tempfile
 import unittest
+from unittest.mock import patch
 
 
 SCRIPT_DIR = pathlib.Path(__file__).resolve().parents[1] / ".claude" / "skills" / "study-buddy" / "scripts"
 sys.path.insert(0, str(SCRIPT_DIR))
 
 import ocr_cli  # noqa: E402
+import check_env  # noqa: E402
+import office_compat  # noqa: E402
 
 
 class ParsePagesTests(unittest.TestCase):
@@ -23,6 +27,100 @@ class ParsePagesTests(unittest.TestCase):
         with self.assertRaises(SystemExit) as ctx:
             ocr_cli.select_pages(1, [2], "exam.pdf")
         self.assertEqual(ctx.exception.code, 2)
+
+
+class SafetyAndPersistenceTests(unittest.TestCase):
+    def test_corrupt_cache_is_removed(self):
+        with tempfile.TemporaryDirectory() as td:
+            cache = pathlib.Path(td) / "chunk.json"
+            cache.write_text("{broken", encoding="utf-8")
+            with self.assertRaises(RuntimeError):
+                ocr_cli.read_cache(cache)
+            self.assertFalse(cache.exists())
+
+    def test_atomic_json_write_round_trips(self):
+        with tempfile.TemporaryDirectory() as td:
+            cache = pathlib.Path(td) / "chunk.json"
+            ocr_cli.atomic_write_json(cache, {"pages": []})
+            self.assertEqual(ocr_cli.read_cache(cache), {"pages": []})
+            self.assertEqual(list(pathlib.Path(td).glob("*.part")), [])
+
+    def test_local_image_cannot_escape_cache_root(self):
+        from PIL import Image
+
+        with tempfile.TemporaryDirectory() as td:
+            root = pathlib.Path(td) / ".缓存"
+            root.mkdir()
+            outside = pathlib.Path(td) / "outside.png"
+            Image.new("RGB", (2, 2), "red").save(outside)
+            with self.assertRaises(ocr_cli.ImageFetchError):
+                ocr_cli.fetch_image(
+                    "local:" + str(outside), pathlib.Path(td) / "out" / "image",
+                    allowed_local_root=root, max_bytes=1024 * 1024)
+
+    def test_local_image_inside_cache_root_is_copied(self):
+        from PIL import Image
+
+        with tempfile.TemporaryDirectory() as td:
+            root = pathlib.Path(td) / ".缓存"
+            root.mkdir()
+            source = root / "nested" / "source.png"
+            source.parent.mkdir()
+            Image.new("RGB", (2, 2), "green").save(source)
+            dest, retries = ocr_cli.fetch_image(
+                "local:" + str(source), pathlib.Path(td) / "media" / "image",
+                allowed_local_root=root, max_bytes=1024 * 1024)
+            self.assertEqual(retries, 0)
+            self.assertTrue(dest.is_file())
+
+    def test_manifest_media_path_cannot_escape_course_media(self):
+        with tempfile.TemporaryDirectory() as td:
+            media = pathlib.Path(td) / "媒体"
+            media.mkdir()
+            with self.assertRaises(ValueError):
+                ocr_cli.safe_media_path(media, "..\\outside.png")
+
+    def test_remote_image_size_is_limited_before_write(self):
+        class Response:
+            status_code = 200
+            headers = {}
+
+            def iter_content(self, chunk_size):
+                return [b"x" * 32]
+
+            def close(self):
+                pass
+
+        with patch("requests.get", return_value=Response()):
+            with self.assertRaises(ocr_cli.ImageFetchError):
+                ocr_cli.fetch_image(
+                    "https://example.invalid/image.png", pathlib.Path(tempfile.gettempdir()) / "image",
+                    attempts=1, max_bytes=16)
+
+    def test_vlm_payload_is_compressed_to_limit(self):
+        from PIL import Image
+
+        with tempfile.TemporaryDirectory() as td:
+            image = pathlib.Path(td) / "large.png"
+            Image.new("RGB", (400, 400), "blue").save(image)
+            raw, mime = ocr_cli.prepare_vlm_image(image, 512, 20_000_000)
+            self.assertLessEqual(len(raw), 512)
+            self.assertEqual(mime, "image/jpeg")
+
+
+class EnvironmentCheckTests(unittest.TestCase):
+    def test_version_constraint(self):
+        self.assertTrue(check_env.version_matches("2.0", "==2.0"))
+        self.assertFalse(check_env.version_matches("1.28.0", "==2.0"))
+        self.assertTrue(check_env.version_matches("2.34.2", ""))
+
+    def test_pdf_success_requires_pdf_magic(self):
+        with tempfile.TemporaryDirectory() as td:
+            pdf = pathlib.Path(td) / "output.pdf"
+            pdf.write_bytes(b"not a pdf")
+            self.assertFalse(office_compat._pdf_ok(pdf))
+            pdf.write_bytes(b"%PDF-1.7\n")
+            self.assertTrue(office_compat._pdf_ok(pdf))
 
 
 if __name__ == "__main__":
