@@ -76,10 +76,10 @@ npx skills add Liunian06/study-buddy --skill study-buddy -g
 
 ```bash
 # Windows
-python -m pip install pymupdf==2.0 pywin32==312 requests pillow
+python -m pip install -r .claude/skills/study-buddy/requirements-windows.txt
 
 # macOS、Linux（不装 pywin32）
-python3 -m pip install pymupdf==2.0 requests pillow
+python3 -m pip install -r .claude/skills/study-buddy/requirements.txt
 ```
 
 3. 在 AI 编程助手里说一句“帮我初始化”，它会检查环境，在工作目录下建好 `study-buddy-data/` 并生成 `config.json`。按 setup.md 自己填好 OCR 引擎和 VLM 服务的 key，不填 VLM 也能用，只是图片不会被转写。

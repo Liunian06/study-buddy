@@ -18,8 +18,8 @@ from office_compat import IS_MAC, IS_WINDOWS, find_soffice, install_hint, progid
 # 导入名 -> distribution、版本约束和安装名。这几个所有平台都必需。
 REQUIRED = {
     "pymupdf": {"distribution": "PyMuPDF", "spec": "==2.0", "install": "pymupdf==2.0"},
-    "requests": {"distribution": "requests", "spec": "", "install": "requests"},
-    "PIL": {"distribution": "Pillow", "spec": "", "install": "pillow"},
+    "requests": {"distribution": "requests", "spec": "==2.34.2", "install": "requests==2.34.2"},
+    "PIL": {"distribution": "Pillow", "spec": "==13.0.0", "install": "pillow==13.0.0"},
 }
 
 

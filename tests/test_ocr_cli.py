@@ -159,7 +159,53 @@ class SafetyAndPersistenceTests(unittest.TestCase):
             self.assertEqual(mime, "image/jpeg")
 
 
+class RemoteResponseTests(unittest.TestCase):
+    class Response:
+        def __init__(self, payload, status_code=200):
+            self.payload = payload
+            self.status_code = status_code
+            self.text = "response"
+
+        def json(self):
+            if isinstance(self.payload, Exception):
+                raise self.payload
+            return self.payload
+
+    def test_response_json_requires_object(self):
+        with self.assertRaisesRegex(RuntimeError, "顶层必须是JSON对象"):
+            ocr_cli._response_json(self.Response([]), "OXR", "提交")
+        with self.assertRaisesRegex(RuntimeError, "不是合法JSON"):
+            ocr_cli._response_json(self.Response(ValueError("bad")), "Paddle", "查询")
+        with self.assertRaisesRegex(RuntimeError, "缺少code"):
+            ocr_cli._mineru_json(self.Response({}))
+
+    def test_final_ocr_result_requires_pages_and_blocks(self):
+        with self.assertRaisesRegex(RuntimeError, "缺少pages数组"):
+            ocr_cli._validate_ocr_result({}, "OXR")
+        with self.assertRaisesRegex(RuntimeError, "缺少blocks数组"):
+            ocr_cli._validate_ocr_result({"pages": [{}]}, "Paddle")
+        with self.assertRaisesRegex(RuntimeError, "缺少type"):
+            ocr_cli._validate_ocr_result({"pages": [{"blocks": [{}]}]}, "MinerU")
+
+    def test_oxr_missing_nested_payload_is_reported(self):
+        with tempfile.TemporaryDirectory() as td:
+            pdf = pathlib.Path(td) / "input.pdf"
+            pdf.write_bytes(b"%PDF-1.7\n")
+            response = self.Response({"code": 0, "data": {}})
+            with patch("requests.post", return_value=response), patch("ocr_cli.time.sleep"):
+                with self.assertRaisesRegex(RuntimeError, "缺少data.result.outputs.json"):
+                    ocr_cli.oxr_parse({"base_url": "https://example.invalid"}, pdf)
+
+
 class EnvironmentCheckTests(unittest.TestCase):
+    def test_locked_runtime_requirements_are_present(self):
+        root = pathlib.Path(__file__).resolve().parents[1]
+        requirements = (root / ".claude" / "skills" / "study-buddy" / "requirements.txt").read_text(encoding="utf-8")
+        for locked in ("PyMuPDF==2.0", "requests==2.34.2", "Pillow==13.0.0"):
+            self.assertIn(locked, requirements)
+        windows = (root / ".claude" / "skills" / "study-buddy" / "requirements-windows.txt").read_text(encoding="utf-8")
+        self.assertIn("pywin32==312", windows)
+
     def test_version_constraint(self):
         self.assertTrue(check_env.version_matches("2.0", "==2.0"))
         self.assertFalse(check_env.version_matches("1.28.0", "==2.0"))

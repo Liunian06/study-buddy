@@ -31,14 +31,16 @@ Windows上三者（Office、WPS、LibreOffice）都没有时，转换步骤报�
 Windows：
 
 ```bash
-python -m pip install pymupdf==2.0 pywin32==312 requests pillow
+python -m pip install -r requirements-windows.txt
 ```
 
 macOS、Linux（不装`pywin32`，它只有Windows能装）：
 
 ```bash
-python3 -m pip install pymupdf==2.0 requests pillow
+python3 -m pip install -r requirements.txt
 ```
+
+skill目录里的`requirements.txt`锁定脚本运行依赖版本；Windows上需要Office或WPS COM时再使用同目录的`requirements-windows.txt`，其中包含锁定版本的`pywin32`。部署环境应优先从这些文件安装，避免不同机器自动解析到不同版本。
 
 ### LibreOffice（macOS、Linux必需；Windows没有Office时需要）
 

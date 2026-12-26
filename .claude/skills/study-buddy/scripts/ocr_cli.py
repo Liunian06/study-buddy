@@ -356,6 +356,30 @@ class FatalEngineError(Exception):
     """额度用尽、鉴权失败等重试也没用的错误，遇到后停止提交后面的块"""
 
 
+def _response_json(response, engine, stage):
+    """读取并校验远程接口的JSON顶层，避免把供应商格式漂移变成KeyError。"""
+    try:
+        body = response.json()
+    except Exception as e:  # noqa: BLE001
+        raise RuntimeError(f"{engine}{stage}响应不是合法JSON：{str(e)[:160]}") from e
+    if not isinstance(body, dict):
+        raise RuntimeError(f"{engine}{stage}响应顶层必须是JSON对象")
+    return body
+
+
+def _validate_ocr_result(result, engine):
+    """校验各远程引擎最终统一的pages结构，保证后续组装只处理可信形状。"""
+    if not isinstance(result, dict) or not isinstance(result.get("pages"), list):
+        raise RuntimeError(f"{engine}返回结构无效：缺少pages数组")
+    for index, page in enumerate(result["pages"]):
+        if not isinstance(page, dict) or not isinstance(page.get("blocks"), list):
+            raise RuntimeError(f"{engine}返回结构无效：pages[{index}]缺少blocks数组")
+        for block_index, block in enumerate(page["blocks"]):
+            if not isinstance(block, dict) or not isinstance(block.get("type"), str):
+                raise RuntimeError(f"{engine}返回结构无效：pages[{index}].blocks[{block_index}]缺少type")
+    return result
+
+
 def oxr_parse(cfg, pdf_path):
     """OXR同步接口。429表示免费接口上已有任务，等久一点再试；网络错误短间隔重试"""
     import requests
@@ -380,10 +404,14 @@ def oxr_parse(cfg, pdf_path):
                 raise RuntimeError(f"HTTP {r.status_code}")
             if r.status_code != 200:
                 raise RuntimeError(f"HTTP {r.status_code}：{r.text[:200]}")
-            body = r.json()
+            body = _response_json(r, "OXR", "提交")
             if body.get("code") != 0:
                 raise RuntimeError(f"OXR返回code={body.get('code')}：{body.get('message')}")
-            return body["data"]["result"]["outputs"]["json"]
+            try:
+                result = body["data"]["result"]["outputs"]["json"]
+            except (KeyError, TypeError) as e:
+                raise RuntimeError("OXR提交响应缺少data.result.outputs.json") from e
+            return _validate_ocr_result(result, "OXR")
         except Exception as e:  # noqa: BLE001
             last = e
             time.sleep(3 * (attempt + 1))
@@ -528,7 +556,13 @@ def paddle_parse(cfg, pdf_path):
                 raise FatalEngineError(f"HTTP {r.status_code}（key无效或今日额度已用完）：{r.text[:150]}")
             if r.status_code != 200:
                 raise RuntimeError(f"提交失败 HTTP {r.status_code}：{r.text[:150]}")
-            job_id = r.json()["data"]["jobId"]
+            body = _response_json(r, "Paddle", "提交")
+            try:
+                job_id = body["data"]["jobId"]
+            except (KeyError, TypeError) as e:
+                raise RuntimeError("Paddle提交响应缺少data.jobId") from e
+            if not isinstance(job_id, str) or not job_id:
+                raise RuntimeError("Paddle提交响应的jobId无效")
             break
         except FatalEngineError:
             raise
@@ -545,7 +579,10 @@ def paddle_parse(cfg, pdf_path):
             r = requests.get(f"{job_url}/{job_id}", headers=headers, timeout=60)
             if r.status_code != 200:
                 raise RuntimeError(f"查询 HTTP {r.status_code}")
-            d = r.json()["data"]
+            body = _response_json(r, "Paddle", "查询")
+            d = body.get("data")
+            if not isinstance(d, dict) or not isinstance(d.get("state"), str):
+                raise RuntimeError("Paddle查询响应缺少data.state")
             fails = 0
         except Exception as e:  # noqa: BLE001
             fails += 1
@@ -553,7 +590,10 @@ def paddle_parse(cfg, pdf_path):
                 raise RuntimeError(f"连续查询失败：{e}")
             continue
         if d["state"] == "done":
-            jsonl_url = d["resultUrl"]["jsonUrl"]
+            result_url = d.get("resultUrl")
+            jsonl_url = result_url.get("jsonUrl") if isinstance(result_url, dict) else None
+            if not isinstance(jsonl_url, str) or not jsonl_url:
+                raise RuntimeError("Paddle完成响应缺少resultUrl.jsonUrl")
             break
         if d["state"] == "failed":
             raise RuntimeError(f"任务失败：{d.get('errorMsg')}")
@@ -575,11 +615,22 @@ def paddle_parse(cfg, pdf_path):
         line = line.strip()
         if not line:
             continue
-        for res in json.loads(line)["result"]["layoutParsingResults"]:
+        try:
+            line_body = json.loads(line)
+        except json.JSONDecodeError as e:
+            raise RuntimeError("Paddle结果包含非法JSON行") from e
+        if not isinstance(line_body, dict) or not isinstance(line_body.get("result"), dict):
+            raise RuntimeError("Paddle结果行缺少result对象")
+        layout_results = line_body["result"].get("layoutParsingResults")
+        if not isinstance(layout_results, list):
+            raise RuntimeError("Paddle结果行缺少layoutParsingResults数组")
+        for res in layout_results:
+            if not isinstance(res, dict):
+                raise RuntimeError("Paddle结果的页面项必须是JSON对象")
             pg = paddle_page_to_blocks(res)
             pg["page_num"] = len(pages)
             pages.append(pg)
-    return {"pages": pages}
+    return _validate_ocr_result({"pages": pages}, "Paddle")
 
 
 ENGINES = {"oxr": oxr_parse, "paddle": paddle_parse}  # mineru见下，签名不同，由run_engine分发
@@ -597,7 +648,9 @@ def _mineru_json(r):
         raise FatalEngineError(f"HTTP {r.status_code}（token无效或已过期）：{r.text[:150]}")
     if r.status_code != 200:
         raise RuntimeError(f"HTTP {r.status_code}：{r.text[:150]}")
-    body = r.json()
+    body = _response_json(r, "MinerU", "接口")
+    if "code" not in body and "msgCode" not in body:
+        raise RuntimeError("MinerU接口响应缺少code")
     code = body.get("code", body.get("msgCode"))
     if code == 0:
         return body
@@ -691,8 +744,12 @@ def mineru_parse(cfg, pdf_path, img_dir=None, img_rel=None):
                 last = RuntimeError("HTTP 429：请求太频繁")
                 time.sleep(cfg.get("retry_429_seconds", 30))
                 continue
-            data = _mineru_json(r)["data"]
-            upload_url, batch_id = data["file_urls"][0], data["batch_id"]
+            data = _mineru_json(r).get("data")
+            if not isinstance(data, dict) or not isinstance(data.get("file_urls"), list) or not data["file_urls"]:
+                raise RuntimeError("MinerU上传响应缺少data.file_urls")
+            upload_url, batch_id = data["file_urls"][0], data.get("batch_id")
+            if not isinstance(upload_url, str) or not upload_url or not isinstance(batch_id, str) or not batch_id:
+                raise RuntimeError("MinerU上传响应的file_url或batch_id无效")
             break
         except FatalEngineError:
             raise
@@ -720,7 +777,13 @@ def mineru_parse(cfg, pdf_path, img_dir=None, img_rel=None):
         time.sleep(cfg.get("poll_seconds", 3))
         try:
             rr = requests.get(f"{base}/api/v4/extract-results/batch/{batch_id}", headers=headers, timeout=60)
-            res = (_mineru_json(rr).get("data") or {}).get("extract_result") or []
+            payload = _mineru_json(rr)
+            data = payload.get("data")
+            res = data.get("extract_result") if isinstance(data, dict) else None
+            if res is None:
+                res = []
+            if not isinstance(res, list):
+                raise RuntimeError("MinerU查询响应的extract_result必须是数组")
             fails = 0
         except FatalEngineError:
             raise
@@ -761,19 +824,33 @@ def mineru_parse(cfg, pdf_path, img_dir=None, img_rel=None):
         cl = next((n for n in names if n.endswith("_content_list.json")), None)
         if cl is None:
             raise RuntimeError("结果包里没有content_list.json")
-        items = json.loads(zf.read(cl).decode("utf-8"))
+        try:
+            items = json.loads(zf.read(cl).decode("utf-8"))
+        except (UnicodeDecodeError, json.JSONDecodeError) as e:
+            raise RuntimeError("MinerU结果包的content_list.json无效") from e
+        if not isinstance(items, list):
+            raise RuntimeError("MinerU结果包的content_list.json必须是数组")
         img_dir.mkdir(parents=True, exist_ok=True)
         for n in names:
             if n.startswith("images/") and not n.endswith("/"):
                 (img_dir / Path(n).name).write_bytes(zf.read(n))  # 只取文件名，不信任压缩包里的路径
         lay = next((n for n in names if n.endswith("layout.json")), None)
-        got = len(json.loads(zf.read(lay).decode("utf-8")).get("pdf_info") or []) if lay else None
+        if lay:
+            try:
+                layout = json.loads(zf.read(lay).decode("utf-8"))
+            except (UnicodeDecodeError, json.JSONDecodeError) as e:
+                raise RuntimeError("MinerU结果包的layout.json无效") from e
+            if not isinstance(layout, dict) or not isinstance(layout.get("pdf_info"), list):
+                raise RuntimeError("MinerU结果包的layout.json缺少pdf_info数组")
+            got = len(layout["pdf_info"])
+        else:
+            got = None
     import pymupdf
     with pymupdf.open(str(pdf_path)) as doc:
         n_pages = doc.page_count
     if got is not None and got != n_pages:
         raise RuntimeError(f"返回{got}页，应为{n_pages}页")
-    return mineru_items_to_pages(items, n_pages, img_rel)
+    return _validate_ocr_result(mineru_items_to_pages(items, n_pages, img_rel), "MinerU")
 
 
 class _NoRetry(RuntimeError):
@@ -814,13 +891,18 @@ def mineru_agent_parse(cfg, pdf_path, img_dir=None, img_rel=None):
                 continue
             if r.status_code != 200:
                 raise RuntimeError(f"HTTP {r.status_code}：{r.text[:150]}")
-            body = r.json()
+            body = _response_json(r, "MinerU Agent", "提交")
             code = body.get("code")
             if code in (-30001, -30002, -30003, -30004):  # 超10MB、类型不支持、超页数、参数错误
                 raise _NoRetry(f"轻量接口返回{code}：{body.get('msg')}")
             if code != 0:
                 raise RuntimeError(f"轻量接口返回{code}：{body.get('msg')}")
-            task_id, upload_url = body["data"]["task_id"], body["data"]["file_url"]
+            data = body.get("data")
+            if not isinstance(data, dict):
+                raise RuntimeError("MinerU Agent提交响应缺少data对象")
+            task_id, upload_url = data.get("task_id"), data.get("file_url")
+            if not isinstance(task_id, str) or not task_id or not isinstance(upload_url, str) or not upload_url:
+                raise RuntimeError("MinerU Agent提交响应的task_id或file_url无效")
             break
         except _NoRetry:
             raise
@@ -851,7 +933,10 @@ def mineru_agent_parse(cfg, pdf_path, img_dir=None, img_rel=None):
             g = requests.get(f"{base}/parse/{task_id}", timeout=60)
             if g.status_code != 200:
                 raise RuntimeError(f"查询 HTTP {g.status_code}")
-            d = g.json().get("data") or {}
+            body = _response_json(g, "MinerU Agent", "查询")
+            d = body.get("data") or {}
+            if not isinstance(d, dict):
+                raise RuntimeError("MinerU Agent查询响应的data必须是对象")
             fails = 0
         except Exception as e:  # noqa: BLE001
             fails += 1
@@ -860,6 +945,8 @@ def mineru_agent_parse(cfg, pdf_path, img_dir=None, img_rel=None):
             continue
         if d.get("state") == "done":
             md_url = d.get("markdown_url")
+            if not isinstance(md_url, str) or not md_url:
+                raise RuntimeError("MinerU Agent完成响应缺少markdown_url")
             break
         if d.get("state") == "failed":
             raise RuntimeError(f"任务失败：{d.get('err_code')} {d.get('err_msg')}")
@@ -884,7 +971,7 @@ def mineru_agent_parse(cfg, pdf_path, img_dir=None, img_rel=None):
     pages[0]["blocks"] = _agent_markdown_to_blocks(md)
     if n_pages > 1:
         pages[0]["unpaged"] = True
-    return {"pages": pages}
+    return _validate_ocr_result({"pages": pages}, "MinerU Agent")
 
 
 ENGINES["mineru"] = mineru_parse
