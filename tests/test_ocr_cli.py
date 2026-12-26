@@ -57,6 +57,11 @@ class SafetyAndPersistenceTests(unittest.TestCase):
                 ocr_cli.read_manifest(manifest, {"materials": []})
             self.assertEqual(ctx.exception.code, 2)
 
+            manifest.write_text('{"materials": [{"id": "001"}]}', encoding="utf-8")
+            with self.assertRaises(SystemExit) as ctx:
+                ocr_cli.read_manifest(manifest, {"materials": []})
+            self.assertEqual(ctx.exception.code, 2)
+
     def test_corrupt_cache_is_removed(self):
         with tempfile.TemporaryDirectory() as td:
             cache = pathlib.Path(td) / "chunk.json"
@@ -118,6 +123,13 @@ class SafetyAndPersistenceTests(unittest.TestCase):
                 "images": {"p001_01": {"file": "missing.png"}},
             }
             self.assertFalse(ocr_cli.is_done(mat, draft, SimpleNamespace(enabled=False), root))
+
+    def test_corrupt_image_map_is_not_treated_as_complete(self):
+        with tempfile.TemporaryDirectory() as td:
+            draft = pathlib.Path(td) / "draft.md"
+            draft.write_text("done", encoding="utf-8")
+            mat = {"status": "ok", "images": []}
+            self.assertFalse(ocr_cli.is_done(mat, draft, SimpleNamespace(enabled=False)))
 
     def test_remote_image_size_is_limited_before_write(self):
         class Response:

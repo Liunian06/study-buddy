@@ -135,8 +135,20 @@ def read_manifest(path, default):
     manifest = read_json_file(path, default, "manifest.json")
     if not isinstance(manifest, dict):
         fail_env(f"manifest.json顶层必须是JSON对象：{path}")
-    if not isinstance(manifest.get("materials", []), list):
+    materials = manifest.get("materials", [])
+    if not isinstance(materials, list):
         fail_env(f"manifest.json的materials必须是JSON数组：{path}")
+    for index, material in enumerate(materials):
+        if not isinstance(material, dict):
+            fail_env(f"manifest.json的materials[{index}]必须是JSON对象：{path}")
+        if not isinstance(material.get("source"), str) or not material.get("source"):
+            fail_env(f"manifest.json的materials[{index}].source必须是非空字符串：{path}")
+        if not isinstance(material.get("dirname"), str) or not material.get("dirname"):
+            fail_env(f"manifest.json的materials[{index}].dirname必须是非空字符串：{path}")
+        try:
+            int(material.get("id"))
+        except (TypeError, ValueError):
+            fail_env(f"manifest.json的materials[{index}].id必须是数字：{path}")
     return manifest
 
 
@@ -1731,7 +1743,12 @@ def is_done(mat, draft_path, vlm, course_dir=None):
     stale = {"failed", "pending"} if vlm.enabled else {"failed"}
     if mat.get("status") != "ok" or not draft_path.exists():
         return False
-    for e in mat.get("images", {}).values():
+    images = mat.get("images", {})
+    if not isinstance(images, dict):
+        return False
+    for e in images.values():
+        if not isinstance(e, dict):
+            return False
         if e.get("vlm") in stale or not e.get("file"):
             return False
         if course_dir is not None:
