@@ -1,0 +1,44 @@
+name: Quality
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: 检查 Python 脚本语法
+        run: python3 -m compileall -q .claude/skills/study-buddy/scripts
+
+      - name: 运行无网络回归测试
+        run: python3 -m unittest discover -s tests -v
+
+      - name: 检查站点 JavaScript 语法
+        shell: bash
+        run: |
+          set -euo pipefail
+          while IFS= read -r file; do
+            node --check "$file"
+          done < <(find site -name '*.js' -type f -print)
+
+      - name: 验证站点资源和版本注入
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -f site/index.html
+          test -f site/content.js
+          test -f site/common.js
+          test -f site/favicon.svg
+          build_dir="$(mktemp -d)"
+          cp -R site/. "$build_dir/"
+          python3 .github/scripts/inject_site.py "$build_dir"
+          grep -Eq 'C\.version="[0-9]+\.[0-9]+\.[0-9]+"' "$build_dir/content.js"

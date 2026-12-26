@@ -20,6 +20,7 @@ window.SITE_CONTENT = {
     zipUrl: "https://github.com/Liunian06/study-buddy/releases/latest",
     copyLabel: "复制",
     copiedLabel: "已复制",
+    copyFailedLabel: "复制失败",
   },
   pain: {
     inboxTitle: "班级群与邮箱",

@@ -11,6 +11,9 @@ permissions:
   contents: write
 
 jobs:
+  quality:
+    uses: ./.github/workflows/quality.yml
+
   # 发版（含 workflow_dispatch 补发）成功后刷新官网，使网站跟随新版本
   site:
     needs: release
@@ -21,9 +24,10 @@ jobs:
     uses: ./.github/workflows/pages.yml
 
   release:
+    needs: quality
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0
 

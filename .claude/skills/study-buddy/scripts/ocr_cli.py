@@ -91,16 +91,36 @@ def safe_name(s):
 def parse_pages(spec):
     """'10,17,20-22' -> [10,17,20,21,22]（1起）"""
     out = []
+    if not isinstance(spec, str) or not spec.strip():
+        raise ValueError("--pages不能为空")
     for part in spec.split(","):
         part = part.strip()
         if not part:
-            continue
+            raise ValueError("--pages包含空页码，请使用逗号分隔正整数或正整数区间")
         if "-" in part:
-            a, b = part.split("-", 1)
-            out.extend(range(int(a), int(b) + 1))
+            bounds = part.split("-")
+            if len(bounds) != 2 or not all(re.fullmatch(r"\d+", n.strip()) for n in bounds):
+                raise ValueError(f"无效页码区间：{part}，示例：10-12")
+            a, b = (int(n.strip()) for n in bounds)
+            if a < 1 or b < 1 or a > b:
+                raise ValueError(f"无效页码区间：{part}，起止页必须为正整数且起始页不大于结束页")
+            out.extend(range(a, b + 1))
         else:
+            if not re.fullmatch(r"\d+", part) or int(part) < 1:
+                raise ValueError(f"无效页码：{part}，页码必须是正整数")
             out.append(int(part))
     return sorted(set(out))
+
+
+def select_pages(total, selected, source):
+    """根据总页数校验用户选择，避免越界页被静默丢弃。"""
+    pages = list(selected) if selected is not None else list(range(1, total + 1))
+    invalid = [p for p in pages if p < 1 or p > total]
+    if invalid:
+        shown = ", ".join(map(str, invalid[:10]))
+        suffix = "等" if len(invalid) > 10 else ""
+        fail_env(f"{source}共{total}页，--pages中的页码超出范围：{shown}{suffix}")
+    return pages
 
 
 # ---------------------------------------------------------------- 配置
@@ -1518,7 +1538,7 @@ def dry_run(files, types, course_dir, engine, vlm, fitz, sel, warnings):
                 doc = fitz.open(str(src_pdf))
                 n = doc.page_count
                 doc.close()
-                pages = [p for p in (sel or range(1, n + 1)) if 1 <= p <= n]
+                pages = select_pages(n, sel, f.name)
                 chunks = (mat or {}).get("chunks") or []
                 if chunks:  # 之前处理过一部分，只算没完成的块
                     todo = sum(len(c["pages"]) for c in chunks
@@ -1584,6 +1604,10 @@ def main():
         types *= len(files)
     if len(types) != len(files) or any(t not in TYPE_NAMES for t in types):
         fail_env("--types应为material/textbook/past-exam/assignment，数量与files一致或只写一个")
+    try:
+        sel = parse_pages(args.pages) if args.pages else None
+    except ValueError as e:
+        fail_env(str(e))
 
     try:
         import pymupdf as fitz
@@ -1626,7 +1650,7 @@ def main():
     if args.dry_run:
         if not (data_dir / "config.json").exists():
             warnings.append("数据目录里还没有config.json，按模板默认值预估")
-        dry_run(files, types, course_dir, speed_engine, vlm, fitz, parse_pages(args.pages) if args.pages else None, warnings)
+        dry_run(files, types, course_dir, speed_engine, vlm, fitz, sel, warnings)
         sys.exit(0)
 
     course_dir.mkdir(parents=True, exist_ok=True)
@@ -1634,8 +1658,6 @@ def main():
         (course_dir / sub).mkdir(exist_ok=True)
     mpath = course_dir / "manifest.json"
     manifest = json.loads(mpath.read_text(encoding="utf-8")) if mpath.exists() else {"version": 1, "materials": []}
-    sel = parse_pages(args.pages) if args.pages else None
-
     def save_manifest():
         """先写临时文件再替换，进程在写的过程中被杀也不会留下半截的manifest"""
         tmp = mpath.with_suffix(".json.part")
@@ -1683,9 +1705,7 @@ def main():
                 doc = fitz.open(str(src_pdf))
                 total = doc.page_count
                 doc.close()
-                pages = [p for p in (sel or range(1, total + 1)) if 1 <= p <= total]
-                if not pages:
-                    raise RuntimeError(f"没有可处理的页（共{total}页）")
+                pages = select_pages(total, sel, f.name)
                 mat["pages"], mat["selected_pages"] = len(pages), (sel and pages)
                 process_pdf_material(mat, src_pdf, pages, course_dir, work_dir, cfg, vlm, fitz, chain, start,
                                      save=save_manifest)
