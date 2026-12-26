@@ -12,7 +12,7 @@ Windows上三者（Office、WPS、LibreOffice）都没有时，转换步骤报�
 ## 环境要求
 
 - Windows 10/11（本机验证），或macOS、Linux。Windows上建议安装Office（PowerPoint和Word，本机验证版本为16.0），没装Office或COM失败时会改用WPS Office（下载 https://www.wps.cn ）或LibreOffice：Windows `winget install TheDocumentFoundation.LibreOffice`，macOS `brew install --cask libreoffice`，Linux `sudo apt install libreoffice`
-- Python 3.10以上（本机验证版本为3.14）
+- Python 3.11以上（本机验证版本为3.14）
 - OCR引擎有三家供应商：Paddle（百度，PaddleOCR-VL-1.8）、OXR（SoMark）、MinerU，key互不通用。默认用Paddle。没填某家的key时，该家只能用免费或免登录的接口（OXR免费接口、MinerU轻量接口），Paddle没有免费路径。
 - 自动选择和失败退路用同一条优先级链：**paddle key → oxr key（商业版）→ mineru key（精准解析）→ oxr免费接口 → mineru免登录轻量接口**。没填key的档位跳过（oxr免费接口、mineru轻量接口不需要key，永远在链里）；运行从第一个可用的档位开始，某一档失败时依次退到后面的档位，退用的原因记在摘要的`warnings`里。用`--engine`切换起点，或在`config.json`里写`engine`：
 
@@ -78,7 +78,7 @@ sudo apt install texlive-xetex texlive-lang-chinese   # Linux
 python scripts/check_env.py      # macOS、Linux用python3
 ```
 
-输出JSON：`platform`、`python_ok`、`python_packages`（实际安装版本）、`missing_required`（缺失或版本不匹配的必需Python包和安装命令）、`found`（找到的LibreOffice、xelatex等路径）、`capabilities`（转PPT、转DOC、编译提纲能不能用）、`missing_optional`（缺失项、影响和安装命令）。退出码：0没有缺必需依赖，1缺少必需包或版本不匹配，2Python低于3.10。Windows上没装`pywin32`不算缺必需依赖，只要有LibreOffice，转换功能都能用。
+输出JSON：`platform`、`python_ok`、`python_packages`（实际安装版本）、`missing_required`（缺失或版本不匹配的必需Python包和安装命令）、`found`（找到的LibreOffice、xelatex等路径）、`capabilities`（转PPT、转DOC、编译提纲能不能用）、`missing_optional`（缺失项、影响和安装命令）。退出码：0没有缺必需依赖，1缺少必需包或版本不匹配，2Python低于3.11。Windows上没装`pywin32`不算缺必需依赖，只要有LibreOffice，转换功能都能用。
 
 也可以手动验证。Windows：
 

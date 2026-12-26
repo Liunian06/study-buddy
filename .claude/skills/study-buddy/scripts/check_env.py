@@ -70,7 +70,7 @@ def tex_engine():
 
 
 def main():
-    py_ok = sys.version_info >= (3, 10)
+    py_ok = sys.version_info >= (3, 11)
     plat = "Windows" if IS_WINDOWS else "macOS" if IS_MAC else "Linux"
     pip = "python -m pip" if IS_WINDOWS else "python3 -m pip"
 
