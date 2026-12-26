@@ -148,7 +148,7 @@ python3 -c "import pymupdf, requests, PIL; print('ok')" && soffice --version
 | `--data-dir` | 放`config.json`的数据目录，默认是课程文件夹的上一级；也可以用环境变量`STUDY_BUDDY_DATA_DIR`固定跨对话目录；与`--init-config`一起用时默认是当前目录下的`study-buddy-data/` |
 | `--init-config` | 只生成`config.json`（已存在不覆盖）然后退出，不需要传资料文件和`--course-dir` |
 | `--types` | `material`课件/参考资料、`textbook`教材、`past-exam`往年题、`assignment`作业要求；逗号分隔与文件一一对应，或只写一个应用到全部 |
-| `--pages` | 只处理指定页（1起，如`10,17,20-22`），用于测试；页码必须是正整数或正整数区间，不能倒序或超出资料页数，错误时退出码为2 |
+| `--pages` | 只处理指定页（1起，如`10,17,20-22`），用于测试；页码必须是正整数或正整数区间，不能倒序、超出资料页数或一次选择超过100000页，错误时退出码为2 |
 | `--engine` | `paddle`、`oxr`或`mineru`，默认取`config.json`的`engine`，没写则用`paddle`。优先级链是paddle key → oxr key → mineru key → oxr免费接口 → mineru轻量接口：默认引擎是paddle但没填key时，从链上第一个可用的档位开始并在摘要的`warnings`里提示；`--engine oxr`或`mineru`从该家在链里最靠前的可用档位开始（有key用key，没有用免费或免登录接口）；运行中某一档失败，依次退到后面的档位；显式`--engine paddle`又没有key则报错退出，不悄悄换引擎 |
 | `--keep-temp` | 保留临时PDF和切块 |
 | `--dry-run` | 只预估不处理，输出每份资料的页数、将用的引擎和OCR耗时范围，然后退出（退出码0）。不联网、不用key、不改`manifest.json`、不生成`config.json` |

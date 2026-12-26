@@ -2,6 +2,7 @@ import pathlib
 import sys
 import tempfile
 import unittest
+from types import SimpleNamespace
 from unittest.mock import patch
 
 
@@ -18,7 +19,7 @@ class ParsePagesTests(unittest.TestCase):
         self.assertEqual(ocr_cli.parse_pages("1,3-4,4"), [1, 3, 4])
 
     def test_rejects_non_positive_or_malformed_pages(self):
-        for spec in ("0", "-1", "2-1", "1,,2", "1-x", ""):
+        for spec in ("0", "-1", "2-1", "1,,2", "1-x", "", "1-100001"):
             with self.subTest(spec=spec):
                 with self.assertRaises(ValueError):
                     ocr_cli.parse_pages(spec)
@@ -30,6 +31,32 @@ class ParsePagesTests(unittest.TestCase):
 
 
 class SafetyAndPersistenceTests(unittest.TestCase):
+    def test_invalid_config_shape_exits_cleanly(self):
+        with tempfile.TemporaryDirectory() as td:
+            config = pathlib.Path(td) / "config.json"
+            config.write_text("[]", encoding="utf-8")
+            with self.assertRaises(SystemExit) as ctx:
+                ocr_cli.load_config(pathlib.Path(td))
+            self.assertEqual(ctx.exception.code, 2)
+
+            config.write_text('{"vlm": []}', encoding="utf-8")
+            with self.assertRaises(SystemExit) as ctx:
+                ocr_cli.load_config(pathlib.Path(td))
+            self.assertEqual(ctx.exception.code, 2)
+
+    def test_invalid_manifest_shape_exits_cleanly(self):
+        with tempfile.TemporaryDirectory() as td:
+            manifest = pathlib.Path(td) / "manifest.json"
+            manifest.write_text("[]", encoding="utf-8")
+            with self.assertRaises(SystemExit) as ctx:
+                ocr_cli.read_manifest(manifest, {"materials": []})
+            self.assertEqual(ctx.exception.code, 2)
+
+            manifest.write_text('{"materials": {}}', encoding="utf-8")
+            with self.assertRaises(SystemExit) as ctx:
+                ocr_cli.read_manifest(manifest, {"materials": []})
+            self.assertEqual(ctx.exception.code, 2)
+
     def test_corrupt_cache_is_removed(self):
         with tempfile.TemporaryDirectory() as td:
             cache = pathlib.Path(td) / "chunk.json"
@@ -79,6 +106,18 @@ class SafetyAndPersistenceTests(unittest.TestCase):
             media.mkdir()
             with self.assertRaises(ValueError):
                 ocr_cli.safe_media_path(media, "..\\outside.png")
+
+    def test_completed_material_with_missing_image_is_not_skipped(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = pathlib.Path(td)
+            draft = root / "draft.md"
+            draft.write_text("done", encoding="utf-8")
+            mat = {
+                "status": "ok",
+                "dirname": "001_course",
+                "images": {"p001_01": {"file": "missing.png"}},
+            }
+            self.assertFalse(ocr_cli.is_done(mat, draft, SimpleNamespace(enabled=False), root))
 
     def test_remote_image_size_is_limited_before_write(self):
         class Response:

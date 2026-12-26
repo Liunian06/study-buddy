@@ -121,6 +121,25 @@ def atomic_write_bytes(path, data):
         raise
 
 
+def read_json_file(path, default=None, label="JSON文件"):
+    path = Path(path)
+    if not path.exists():
+        return default
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as e:
+        fail_env(f"{label}无法读取或不是合法JSON：{path}（{str(e)[:160]}）")
+
+
+def read_manifest(path, default):
+    manifest = read_json_file(path, default, "manifest.json")
+    if not isinstance(manifest, dict):
+        fail_env(f"manifest.json顶层必须是JSON对象：{path}")
+    if not isinstance(manifest.get("materials", []), list):
+        fail_env(f"manifest.json的materials必须是JSON数组：{path}")
+    return manifest
+
+
 def safe_name(s):
     """去掉非法字符，空白换成下划线，避免Markdown图片路径里出现空格"""
     s = re.sub(r'[\\/:*?"<>|]', "_", s).strip()
@@ -129,6 +148,7 @@ def safe_name(s):
 
 def parse_pages(spec):
     """'10,17,20-22' -> [10,17,20,21,22]（1起）"""
+    max_selection = 100_000
     out = []
     if not isinstance(spec, str) or not spec.strip():
         raise ValueError("--pages不能为空")
@@ -143,10 +163,14 @@ def parse_pages(spec):
             a, b = (int(n.strip()) for n in bounds)
             if a < 1 or b < 1 or a > b:
                 raise ValueError(f"无效页码区间：{part}，起止页必须为正整数且起始页不大于结束页")
+            if b - a + 1 > max_selection or len(out) + b - a + 1 > max_selection:
+                raise ValueError(f"--pages选择范围过大，最多允许{max_selection}页")
             out.extend(range(a, b + 1))
         else:
             if not re.fullmatch(r"\d+", part) or int(part) < 1:
                 raise ValueError(f"无效页码：{part}，页码必须是正整数")
+            if len(out) >= max_selection:
+                raise ValueError(f"--pages选择范围过大，最多允许{max_selection}页")
             out.append(int(part))
     return sorted(set(out))
 
@@ -178,13 +202,20 @@ def load_config(data_dir, create=True):
             created = True
         else:
             cfg_path = tpl
-    with open(cfg_path, encoding="utf-8") as f:
-        cfg = json.load(f)
+    try:
+        with open(cfg_path, encoding="utf-8") as f:
+            cfg = json.load(f)
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as e:
+        fail_env(f"config.json无法读取或不是合法JSON：{cfg_path}（{str(e)[:160]}）")
+    if not isinstance(cfg, dict):
+        fail_env(f"config.json顶层必须是JSON对象：{cfg_path}")
     with open(SKILL_DIR / "assets" / "templates" / "config.template.json", encoding="utf-8") as f:
         tpl = json.load(f)
     for k, v in tpl.items():  # 旧版config.json缺的字段用模板补齐（只在内存里补，不改文件）
         if isinstance(v, dict):
             sec = cfg.setdefault(k, {})
+            if not isinstance(sec, dict):
+                fail_env(f"config.json的{k}必须是JSON对象：{cfg_path}")
             for kk, vv in v.items():
                 sec.setdefault(kk, vv)
         else:
@@ -1695,11 +1726,21 @@ def result_line(info, secs):
     return f"资料{info['id']} 结束：" + "，".join(bits)
 
 
-def is_done(mat, draft_path, vlm):
+def is_done(mat, draft_path, vlm, course_dir=None):
     """这份资料是否已完整处理（草稿在、图片转写没有待补的）"""
     stale = {"failed", "pending"} if vlm.enabled else {"failed"}
-    return (mat.get("status") == "ok" and draft_path.exists()
-            and not any(e.get("vlm") in stale for e in mat.get("images", {}).values()))
+    if mat.get("status") != "ok" or not draft_path.exists():
+        return False
+    for e in mat.get("images", {}).values():
+        if e.get("vlm") in stale or not e.get("file"):
+            return False
+        if course_dir is not None:
+            try:
+                if not safe_media_path(course_dir / "媒体" / mat["dirname"], e["file"]).is_file():
+                    return False
+            except (KeyError, ValueError):
+                return False
+    return True
 
 
 def fmt_minutes(pages, engine):
@@ -1714,14 +1755,18 @@ def dry_run(files, types, course_dir, engine, vlm, fitz, sel, warnings):
     """只读预估：数每份资料的页数，按引擎速度估OCR耗时。不联网、不用key、不改manifest。
     Office文件要先转PDF才有页数，转出的PDF放进缓存，正式运行直接复用"""
     mpath = course_dir / "manifest.json"
-    manifest = json.loads(mpath.read_text(encoding="utf-8")) if mpath.exists() else {"materials": []}
+    manifest = read_manifest(mpath, {"materials": []})
     rows, total = [], 0
     for f, tp in zip(files, types):
         row = {"name": f.stem.strip(), "file": f.name, "type": TYPE_NAMES[tp], "format": f.suffix.lower().lstrip(".")}
         mat = next((m for m in manifest["materials"] if m["source"] == str(f)), None)
         draft = course_dir / "草稿" / f"{mat['dirname']}.md" if mat else None
         try:
-            if mat and is_done(mat, draft, vlm):
+            if mat and is_done(mat, draft, vlm, course_dir):
+                if sel and f.suffix.lower() not in {".ipynb"}:
+                    src_pdf = f if f.suffix.lower() == ".pdf" else cached_office_pdf(f, course_dir)
+                    with fitz.open(str(src_pdf)) as doc:
+                        select_pages(doc.page_count, sel, f.name)
                 row.update(status="跳过（已完成）", pages=mat.get("pages"), pages_to_ocr=0)
             elif f.suffix.lower() == ".ipynb":
                 nb = json.loads(f.read_text(encoding="utf-8"))
@@ -1852,7 +1897,7 @@ def main():
     for sub in ("原始资料", "课程资料", "草稿", "媒体", "讲义"):
         (course_dir / sub).mkdir(exist_ok=True)
     mpath = course_dir / "manifest.json"
-    manifest = json.loads(mpath.read_text(encoding="utf-8")) if mpath.exists() else {"version": 1, "materials": []}
+    manifest = read_manifest(mpath, {"version": 1, "materials": []})
     def save_manifest():
         """原子写入manifest，进程在写的过程中被杀也不会留下半截文件"""
         atomic_write_json(mpath, manifest)
@@ -1874,7 +1919,7 @@ def main():
         work_dir.mkdir(parents=True, exist_ok=True)
         office_cache = None
 
-        if is_done(mat, draft_path, vlm):
+        if is_done(mat, draft_path, vlm, course_dir):
             progress(f"资料{mat['id']} 已完成，跳过")
             summary.append({"id": mat["id"], "name": mat["name"], "status": "skipped（已完成）",
                             "draft": f"草稿/{mat['dirname']}.md"})
