@@ -851,7 +851,7 @@ def mineru_parse(cfg, pdf_path, img_dir=None, img_rel=None):
         try:
             zr = requests.get(zip_url, timeout=120)
             zr.raise_for_status()
-            blob = zr.content
+            blob = _response_bytes(zr, "MinerU", "结果ZIP")
             break
         except Exception as e:  # noqa: BLE001
             last = e
