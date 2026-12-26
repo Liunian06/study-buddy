@@ -449,9 +449,22 @@ def paddle_page_to_blocks(res):
     页眉、页码、页脚不进正文，页码（number块）存成printed_page，用来对应书上印的页码。
     parsing_res_list缺失时退回按Markdown拆块。
     """
+    if not isinstance(res, dict):
+        raise RuntimeError("Paddle页面项必须是JSON对象")
     pr = (res.get("prunedResult") or {}).get("parsing_res_list")
     if pr is None:
+        markdown = res.get("markdown")
+        if not isinstance(markdown, dict) or not isinstance(markdown.get("text"), str):
+            raise RuntimeError("Paddle页面缺少markdown.text")
         return _paddle_page_from_markdown(res)
+    if not isinstance(pr, list):
+        raise RuntimeError("Paddle页面的parsing_res_list必须是数组")
+    for index, block in enumerate(pr):
+        if not isinstance(block, dict) or not isinstance(block.get("block_label"), str):
+            raise RuntimeError(f"Paddle页面块[{index}]缺少block_label")
+        bbox = block.get("block_bbox")
+        if not isinstance(bbox, (list, tuple)) or len(bbox) != 4:
+            raise RuntimeError(f"Paddle页面块[{index}]缺少四点block_bbox")
     imgs = (res.get("markdown") or {}).get("images") or {}
     box_url = {}
     for path, url in imgs.items():
@@ -670,6 +683,8 @@ def mineru_items_to_pages(items, n_pages, img_rel):
     页数以块PDF的真实页数为准，没有内容的页也返回一个空页，保证和切块的页数一一对应"""
     pages = [{"page_num": i, "blocks": [], "printed_page": None} for i in range(n_pages)]
     for it in items:
+        if not isinstance(it, dict):
+            raise RuntimeError("MinerU content_list中的页面项必须是JSON对象")
         idx = it.get("page_idx")
         if not isinstance(idx, int) or not 0 <= idx < n_pages:
             continue

@@ -186,6 +186,10 @@ class RemoteResponseTests(unittest.TestCase):
             ocr_cli._validate_ocr_result({"pages": [{}]}, "Paddle")
         with self.assertRaisesRegex(RuntimeError, "缺少type"):
             ocr_cli._validate_ocr_result({"pages": [{"blocks": [{}]}]}, "MinerU")
+        with self.assertRaisesRegex(RuntimeError, "markdown.text"):
+            ocr_cli.paddle_page_to_blocks({})
+        with self.assertRaisesRegex(RuntimeError, "block_label"):
+            ocr_cli.paddle_page_to_blocks({"prunedResult": {"parsing_res_list": [{}]}})
 
     def test_oxr_missing_nested_payload_is_reported(self):
         with tempfile.TemporaryDirectory() as td:
