@@ -1,7 +1,7 @@
 ---
 name: study-buddy
 description: 帮同时修多门晦涩课程的大学生，用最少时间让每门课的考核达到及格线，也可以按课程设目标分冲高分。它能把老师发的大量课件和资料转写成按知识点排布的讲义，规划全学期每周要准备什么，按讲义逐节带学，考前根据剩余时间和往年题速通全部考点，并完整完成个人或小组的presentation、课程论文、case study、task和其他作业。当用户说“这门课怎么及格”“这门课想冲90”“老师发了一堆课件”“带我学下一节”“后天考试”“下周要做pre”“要交一篇论文”“这个case study怎么写”时使用，即使用户没有提到“学习”。用户说“更新study-buddy”时也使用。不用于深入研究，不在考试或限时测验进行中代答，也不做选课咨询和职业规划。
-version: 3.24.0
+version: 3.25.0
 ---
 
 # 学习搭子（study-buddy）
@@ -12,135 +12,29 @@ version: 3.24.0
 
 ## 文件结构
 
-```
+```text
 study-buddy/
-├── SKILL.md
-├── CHANGELOG.md
-├── workflows/
-│   ├── first-time-setup.md               # 首次使用
-│   ├── organize-materials.md             # 资料整理
-│   ├── plan-semester.md                  # 学期规划
-│   ├── design-learning-style.md          # 设计学习风格
-│   ├── study-with-notes.md               # 跟课学习
-│   ├── cram-for-exam.md                  # 期末速通
-│   ├── exam-review.md                    # 阶段复习（期中/期末）
-│   ├── make-exam-paper.md                # 出卷检测（读学习进度和考试时间，推荐检验卷或完整卷）
-│   ├── make-exam-notes.md                # 考试提纲（教材对照提纲、开卷提纲、小抄、教材查阅指南、闭卷背诵稿）
-│   ├── prepare-presentation.md           # Presentation
-│   ├── write-course-paper.md             # 课程论文
-│   └── complete-assignment.md            # 完成作业
-├── references/
-│   ├── introduction.md                   # 使用指南
-│   ├── qa.md                             # 疑难问题处理
-│   ├── setup.md                          # 各平台的Python依赖、Office/WPS COM与LibreOffice检查、OCR接口检查、config.json的填写方法、ocr_cli.py的参数与退出码
-│   ├── data-layout.md                    # 数据目录、课程与chapter编号、命名与覆写规则
-│   ├── score-strategy.md                 # 目标（保过/高分）、差距计算、考核性价比、保过方案和高分方案
-│   ├── material-processing.md            # 范围确认、草稿与图片转写的读法、知识结构重排、考点信号、讲义写法
-│   ├── semester-planning.md              # 截止时间倒排、风险排序、每周负荷
-│   ├── guided-study.md                   # 讲解深度、看不懂时怎么换讲法、小测题型、错题记录
-│   ├── style-guide.md                    # 学习风格的格式、位置、不能改的边界、怎么引导用户设计
-│   ├── styles/
-│   │   ├── textbook.md                   # 教科书式（默认）
-│   │   ├── socratic.md                   # 苏格拉底式
-│   │   ├── story.md                      # 故事式
-│   │   └── plain.md                      # 大白话式
-│   ├── exam-cramming.md                  # 摸底、时间分配、检索/间隔/交错练习、往年题、模拟
-│   ├── exam-review.md                    # 阶段复习：范围确定、掌握度六档、摸底驱动循环、动作策略集、试卷三件套
-│   ├── exam-notes.md                     # 考试规则对应的产出、各提纲怎么写、tex写法、编译失败怎么改
-│   ├── community.md                      # 什么时候给赞赏码和反馈群二维码、怎么给、群二维码的有效期
-│   ├── presentation.md                   # 评分维度、结构、视觉设计与版式、真实配图与叙事图表、讲稿、Q&A、视觉自检
-│   ├── course-paper.md                   # 论文结构、GB/T 7714、文献检索与核实
-│   ├── assignment.md                     # 作业要求拆解、case study结构、task与习题交付
-│   ├── group-work.md                     # 分工方式、RACI、衔接与整合检查
-│   └── deliverables.md                   # 提交语言与翻译、图表由agent构建、底稿与提交文件的关系、格式转换
-├── assets/
-│   ├── templates/
-│   │   ├── semester.template.md          # 学期规划.md（跨课总览）
-│   │   ├── course-info.template.md       # 课程信息.md（单课考核信息）
-│   │   ├── index.template.md             # 讲义目录.md
-│   │   ├── chapter.template.md           # 一节讲义（讲解 + 查阅两部分）
-│   │   ├── preference.template.md        # 学习偏好.md
-│   │   ├── project-rules.template.md     # 空目录初始化时写入 CLAUDE.md 和 AGENTS.md 的项目规则
-│   │   ├── exam-open.template.tex        # 开卷提纲（目录、术语/公式/题型速查表）
-│   │   ├── exam-open-textbook.template.tex # 教材对照提纲（全开卷默认优先：关键词-教材索引表 + 全面押题与原文分点答案）
-│   │   ├── exam-sheet.template.tex       # 小抄（A4横版7栏，默认5mm边距、5pt字号、5pt行距、彩色全类型高亮，超页删减内容不缩字号）
-│   │   ├── exam-ruler.template.tex       # 打印标尺源码（1mm–7mm边距、7栏字号行距、细线、色号与外框测试）
-│   │   ├── exam-ruler.pdf                # 预编译打印标尺PDF，做小抄前可直接提供给用户打印实测
-│   │   ├── exam-textbook.template.tex    # 教材查阅指南（考点对应教材页码）
-│   │   ├── exam-closed.template.tex      # 闭卷背诵稿，同源可编译填空版
-│   │   ├── mistakes.template.md          # 错题本
-│   │   ├── cram-plan.template.md         # 速通计划
-│   │   ├── review-plan.template.md       # 阶段复习计划（知识点与掌握度、最小记忆包、交付物、执行记录）
-│   │   ├── exam-scope.template.md        # 阶段复习的考试范围文件
-│   │   ├── simulation-paper.template.md  # 模拟卷（检验卷、完整卷；完整卷按用途分摸底/查遗忘/模拟）
-│   │   ├── answer-sheet.template.md      # 模拟卷答题卡
-│   │   ├── grading-sheet.template.md     # 模拟卷批改记录
-│   │   ├── study-profile.template.md     # 学习档案.md（跨课程）
-│   │   ├── pre-info.template.md            # Pre信息.md（要求清单、版本与交付物）
-│   │   ├── presentation.template.md      # pre结构、视觉基调、逐页版式与PPT大纲、讲稿、Q&A
-│   │   ├── paper-info.template.md        # 论文信息.md（要求清单、版本与交付物）
-│   │   ├── paper.template.md             # 论文骨架
-│   │   ├── assignment-info.template.md   # 作业信息.md（要求清单、版本与交付物）
-│   │   ├── assignment.template.md        # 作业要求拆解和交付物骨架
-│   │   ├── group-plan.template.md        # 小组分工表
-│   │   ├── submission-check.template.md  # 提交前自查清单
-│   │   └── config.template.json          # config.json：OCR引擎（OXR、Paddle）与VLM接口配置
-│   ├── examples/
-│   │   ├── semester_example.md           # 4门课的学期规划.md示例
-│   │   ├── course-info_example.md        # 一门课的课程信息.md示例
-│   │   ├── exams/                        # 五份考试提纲的tex示例（教材对照提纲、开卷提纲、小抄、教材查阅指南、闭卷），同一门课
-│   │   └── styles/                       # 同一知识点的4份风格示例
-│   │       ├── textbook_example.md       # 教科书式
-│   │       ├── socratic_example.md       # 苏格拉底式
-│   │       ├── story_example.md          # 故事式
-│   │       └── plain_example.md          # 大白话式
-│   ├── prompts/
-│   │   └── vlm-image.md                  # VLM图片转写的固定指令，由ocr_cli.py读取
-│   └── qrcode/
-│       ├── buymecoffee.png               # 赞赏码，用户表达满意时展示
-│       ├── group.png                     # 反馈群二维码，报错解决不了时展示（7天有效期，见community.md）
-│       └── contact.png                   # 作者的微信二维码，群二维码过期后改给这张
-└── scripts/
-    ├── ocr_cli.py                        # 转PDF、切分、调用OCR引擎（OXR、Paddle或MinerU）、组装草稿、下载图片、VLM转写图片、校验
-    ├── office_compat.py                  # Office转PDF的跨平台实现（Windows依次用Office COM、WPS COM、LibreOffice），供ocr_cli.py与PPT视觉自检调用
-    ├── compile_tex.py                    # 编译考试提纲的tex为PDF（xelatex），支持填空版、页数上限检查
-    ├── check_env.py                      # 只读检查运行环境（平台、Python包、LibreOffice、TeX），列出缺失项和安装命令
-    └── check_update.py                   # 版本更新检测（由ocr_cli.py、compile_tex.py在结束时调用）
+├── SKILL.md       # 技能定义与工作流路由
+├── CHANGELOG.md   # 版本记录
+├── workflows/     # 工作流步骤
+├── references/    # 操作细则
+├── assets/        # 模板、示例、转写指令与二维码
+└── scripts/       # 环境检查、资料处理、提纲编译与版本检测
 ```
 
-数据目录按`--data-dir`、`STUDY_BUDDY_DATA_DIR`、`<工作目录>/study-buddy-data/`的顺序选用。设置环境变量可跨对话复用同一目录。
+完整清单见[skill-structure.md](references/skill-structure.md)。
 
-```
+```text
 study-buddy-data/
-├── config.json                           # OCR引擎和VLM的接口配置，含各key，由用户自己填写
-├── 学期规划.md                           # 当前学期总览：课程清单、截止时间、每周清单
-├── 学习偏好.md                           # 当前风格、补充要求和打印偏好，跨课程共用
-├── 学习风格/                              # 用户自己设计的风格文件（放这里，skill更新不会丢）
-├── 学习档案.md                           # 跨课程：已学知识点及掌握度、长期卡点、节奏偏好、可迁移类比
-└── 0101_微观经济学/                       # <学期号2位><课程序号2位>_<课程名>
-    ├── 原始资料/                          # 用户放入的原件，只读不改
-    ├── 课程资料/                          # 整理后的副本（复制并改名），ocr_cli.py读这里
-    ├── 课程信息.md                        # 目标、评分构成、考核表、已得成绩、及格路径、老师/课程通用格式与提交要求
-    ├── 讲义目录.md                        # 讲义目录、知识结构、考点权重、学习进度
-    ├── 错题本.md                          # 错题本
-    ├── manifest.json                     # 中间文件：资料序号、类型、课程资料路径、处理状态
-    ├── 媒体/                              # 中间文件：下载的图片
-    ├── 草稿/                              # 中间文件：OCR组装稿和图片转写的合并稿
-    ├── 讲义/                              # 讲义，第NN章_<知识点名>.md
-    ├── 考试复习/                          # 按考试分子目录：期中、期末、小测_<YYYY-MM-DD>或用户指定的名字
-    │   ├── 期中/                          # 一次考试一个子目录，按需创建
-    │   │   ├── <课程名>_期中_考试范围.md   # 考试范围、依据来源、考点权重
-    │   │   ├── <课程名>_期中_复习计划.md   # 本次考试唯一的复习进度文档：当前进度、知识点与掌握度、最小记忆包、交付物、执行记录
-    │   │   ├── 考试提纲/                  # 教材对照提纲、开卷提纲、小抄、教材查阅指南、闭卷背诵稿：tex源文件和PDF，写完回写复习计划
-    │   │   └── 模拟卷/                    # 第NN套_<类型>_模拟卷/答题卡/批改记录，类型取检验、完整（完整卷注明用途：摸底/查遗忘/模拟）
-    │   ├── 期末/                          # 同上，考前3天内另有<课程名>_期末_速通计划.md
-    │   └── 小测_<YYYY-MM-DD>/             # 同上，用户指定名字时用用户给的名字
-    ├── Pre/                               # 按次建子目录<课程名>_<Pre类型>_<YYYY-MM-DD>/：Pre信息、分工表、底稿/翻译稿/pptx（_v1/_v2）、媒体/
-    ├── 论文/                              # 按次建子目录<课程名>_<论文类型>_<YYYY-MM-DD>/：论文信息、分工表、底稿/翻译稿/提交文件（_v1/_v2）、媒体/
-    └── 作业/                              # 按次建子目录<课程名>_<作业类型>_<YYYY-MM-DD>/：作业信息、分工表、底稿/翻译稿/提交文件（_v1/_v2）、媒体/
+├── config.json
+├── 学期规划.md
+├── 学习偏好.md
+├── 学习风格/
+├── 学习档案.md
+└── <课程目录>/
 ```
 
-编号、命名、覆写的详细规则见[data-layout.md](references/data-layout.md)。
+完整课程子目录与命名规则见[data-layout.md](references/data-layout.md)。
 
 ## 工作流路由
 

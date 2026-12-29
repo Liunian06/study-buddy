@@ -2,6 +2,10 @@
 
 study-buddy的版本记录。版本号规则：主版本.次版本.修订号。
 
+## [3.25.0] - 2026-12-29
+
+- 精简`SKILL.md`的文件结构板块，只保留第一层目录概览。完整清单移至`references/skill-structure.md`和`references/data-layout.md`。
+
 ## [3.24.0] - 2026-12-29
 
 ### 变更
