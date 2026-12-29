@@ -5,7 +5,7 @@
  */
 window.SITE_CONTENT = {
   meta: {
-    title: "Study Buddy · 帮你每门课都及格的AI学习搭子",
+    title: "Study Buddy · 默认保过，按课冲高分",
     description: "把课件整理成讲义，规划每周，按讲义带学，考前速通，作业和论文直接出成品。",
   },
   repo: "Liunian06/study-buddy",
@@ -79,11 +79,11 @@ window.SITE_CONTENT = {
       "小测：下面哪种情形已达到均衡？",
     ],
     previews: [
-      { file: "课程信息.md", body: ["## 及格路径", "- 微观：期末占60%，考到40分即可", "- 本周：整理第1-3章，做完小测"] },
+      { file: "课程信息.md", body: ["## 及格路径", "- 微观：目标90分，期末占60%，已得36分", "- 期末需考90分"] },
       { file: "错题本.md", body: ["## 错题本", "- 混淆了替代效应和收入效应", "- 复习：第3天、第7天"] },
       { file: "考试复习/期末/微观经济学_期末_速通计划.md", body: ["## 速通计划（剩余2天）", "1. 先过往年题高频考点", "2. 做一套模拟卷", "3. 生成考前速记清单"] },
     ],
-    narration: "讲义、计划、错题本一次到位，只做拿分必需的部分。",
+    narration: "按目标线算差距，安排复习。",
     words: ["资料整理", "学期规划", "跟课学习", "阶段复习"],
   },
   cram: {
@@ -94,15 +94,15 @@ window.SITE_CONTENT = {
   },
   brand: {
     name: "Study Buddy",
-    tagline: "帮你每门课都及格的AI学习搭子",
-    narration: "把时间留给真正重要的事，及格就好。",
+    tagline: "默认保过，按课冲高分",
+    narration: "先安排各课保过，再分配冲分时间。",
     cta: "查看使用指南",
   },
   guide: {
     title: "使用指南",
-    intro: "同时修好几门课，只想每门都及格：整理课件、规划每周、带学、速通、做作业。",
+    intro: "默认保过，可按课程设目标分冲高分。整理课件、规划每周、带学、考前速通、完成作业。",
     sections: [
-      { h: "适合谁用", p: ["同时修多门晦涩课程、只想用最少时间及格的大学生（个别课想冲高分也可以单独设目标）", "老师发了大量课件，不知道从哪看起", "要做pre、课程论文、case study等作业"] },
+      { h: "适合谁用", p: ["同时修多门课，需要分配复习时间", "老师发了大量课件，不知道从哪看起", "要做pre、课程论文、case study等作业"] },
       { h: "安装", p: ["支持 Windows、macOS 和 Linux：Windows 上有 PowerPoint、Word 时默认用它们，没有时依次改用 WPS COM 和 LibreOffice；macOS 和 Linux 需要安装 LibreOffice。另外需要 Node.js 22.20 及以上，Python 3.10 及以上，以及支持 Skills 的 AI 编程助手（如 Claude Code）。", "推荐直接把仓库 README 里的安装提示词发给你的助手，它会自动安装并检查环境。没有 Node.js/npx 或遇到误报拦截时，也可以直接从 GitHub Releases 下载 zip 包解压到助手的 skills 目录。"], code: "npx skills add Liunian06/study-buddy --skill study-buddy -g" },
       { h: "安装 Python 依赖", p: ["在你的助手确认过的 Python 环境里运行（macOS、Linux 去掉 pywin32==312）："], code: "python -m pip install pymupdf==2.0 pywin32==312 requests pillow" },
       { h: "使用流程", steps: [
@@ -111,7 +111,7 @@ window.SITE_CONTENT = {
         ["规划学期", "提供截止时间，评分构成可以晚点再给；每门课的考核信息写进它自己的“课程信息”，跨课总览和每周清单写进“学期规划”"],
         ["选讲法", "对照教科书式、苏格拉底式、故事式和大白话式样张，每轮最多3份。可选一种、混搭或自定义。"],
         ["跟课学习", "说“带我学下一节”，逐节讲解、小测、记错题。考前≤3天默认直讲，要求大白话或听不懂时改用大白话直讲。"],
-        ["阶段复习", "小测、期中、期末都说一句“帮我准备这次考试”，先定考试范围，再出诊断卷摸清起点，讲解加检验循环到每个知识点都能做题，最后出完整卷查遗忘"],
+        ["阶段复习", "确定考试范围，出卷摸底，讲解加检验，练到目标档位，再用完整卷查遗忘"],
         ["期末速通", "考前 3 天内按剩余时间和往年题生成速通计划和模拟卷"],
         ["考试提纲", "告诉助手考试规则：开卷做带目录和速查表的提纲，只带一张 A4 做小抄，只带教材做页码查阅指南，闭卷做背诵稿和填空版，PDF 直接打印（需要安装 TeX：Windows 用 MiKTeX，macOS 用 MacTeX）"],
         ["Presentation", "大纲、讲稿、Q&A，生成pptx；小组只做你负责的部分"],
@@ -120,7 +120,7 @@ window.SITE_CONTENT = {
       ] },
       { h: "配置 OCR 与 VLM", p: ["初始化时会在 study-buddy-data/ 下生成 config.json。OCR 引擎默认用百度 Paddle，需要自己申请免费 key，不填则按 Paddle key、SoMark OXR key、MinerU token、OXR 免费接口、MinerU 免登录接口的顺序选第一个可用的，某一档失败再依次退到后面；VLM 用来转写课件里的图片，不填也能用，只是图片不会被转写。", "key 由你自己填写，助手不会询问、读取或复述。"] },
       { h: "开始对话", p: ["安装完成后，直接在助手里说需求，例如：", "「老师发了一堆课件，帮我整理一下」", "「后天考微观，还没看过」"] },
-      { h: "需要知道的限制", p: ["默认目标是保过，不追求高分或学透；想冲高分的课可以单独设目标分", "考试或限时测验进行中不代答，考前复习和模拟照常帮忙", "转换 PPT、DOC 和生成 pptx：Windows 默认用 Office，没有时依次改用 WPS COM 和 LibreOffice；macOS 和 Linux 用 LibreOffice，PDF 版式与 Office 略有差别"] },
+      { h: "需要知道的限制", p: ["考试或限时测验进行中不代答，考前复习和模拟照常帮忙", "转换PPT、DOC和生成pptx：Windows依次使用Office、WPS COM、LibreOffice；macOS和Linux用LibreOffice，PDF版式与Office略有差别"] },
     ],
     feedback: { text: "遇到问题或想反馈建议，欢迎到 GitHub 留言。", label: "前往 Issues", url: "https://github.com/Liunian06/study-buddy/issues" },
   },
