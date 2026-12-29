@@ -1,6 +1,6 @@
 # 学习偏好
 
-当前风格：{{预置风格名，如 textbook、socratic、story；或自定义风格的文件名，如 学习风格/朋友聊天式.md}}
+当前风格：{{`textbook`、`socratic`、`story`、`plain`或自定义风格路径}}
 选定日期：{{YYYY-MM-DD}}
 
 ## 用户补充的要求

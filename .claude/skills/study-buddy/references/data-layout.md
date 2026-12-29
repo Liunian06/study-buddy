@@ -15,13 +15,12 @@
 |---|---|---|
 | `config.json` | OCR引擎和VLM的配置，含各key | 用户填写；`ocr_cli.py --init-config`生成 |
 | `学期规划.md` | 跨课总览 | 学期规划 |
-| `学习偏好.md` | 当前讲解风格和用户补充的要求，所有课程共用，模板见[preference.template.md](../assets/templates/preference.template.md) | 设计学习风格 |
+| `学习偏好.md` | 跨课程共用的`当前风格`、补充要求和`打印偏好`，见[偏好模板](../assets/templates/preference.template.md) | [设计学习风格](../workflows/design-learning-style.md)保存风格，[考试提纲](exam-notes.md)记录打印实测结果 |
 | `学习风格/` | 用户自己设计的风格文件，`<名称>.md`，格式见[style-guide.md](style-guide.md)。必须放在数据目录，不放skill目录：skill更新会整个删除重装 | 设计学习风格 |
 | `学习档案.md` | 跨课程共用：已学知识点及掌握度、长期卡点、学习节奏偏好、可迁移类比，模板见[study-profile.template.md](../assets/templates/study-profile.template.md) | 阶段复习收尾写入；讲义和带学读取 |
 
-- 没有`学习偏好.md`时一律按教科书式讲，不影响已有功能
+- `当前风格`须指向内置预设或可读的自定义风格文件。缺失、留空、无效或仅有`打印偏好`时视为未选，默认用教科书式。
 - 风格文件同名时，数据目录里的优先于skill里的预置风格
-- `学习偏好.md`只管讲法风格，`学习档案.md`管知识积累和错因经验，两者不重复
 
 ## 学期与课程编号
 
