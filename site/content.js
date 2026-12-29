@@ -118,6 +118,17 @@ window.SITE_CONTENT = {
     { value: "≤3天", label: "自动切直讲" },
     { value: "v3.26.0", label: "当前版本" }
   ],
+  learningLoop: {
+    kicker: "把学习做成回路",
+    title: "先诊断，再回忆，再补学，最后间隔复习。",
+    intro: "借鉴主动回忆、间隔复习和渐进支架，把每次对话都落到可执行的下一步。",
+    steps: [
+      { tag: "01 · 诊断", title: "摸底", detail: "先用小测判断当前会到哪里。" },
+      { tag: "02 · 检索", title: "主动回忆", detail: "先回答，再看讲解和原始材料。" },
+      { tag: "03 · 支架", title: "补学", detail: "针对错点换讲法，补上前置概念。" },
+      { tag: "04 · 保持", title: "间隔复习", detail: "把错题和重点排进后续清单。" }
+    ]
+  },
   brand: {
     name: "Study Buddy",
     tagline: "默认保过，按课冲高分",

@@ -3,7 +3,7 @@
   "use strict";
 
   var C = window.SITE_CONTENT || {};
-  var reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  function motionDisabled() { return (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) || document.documentElement.dataset.motion === "off"; }
 
   function el(tag, cls, text) {
     var node = document.createElement(tag);
@@ -76,6 +76,8 @@
   function renderTopbar() {
     var header = el("header", "topbar");
     var inner = el("div", "topbar-inner");
+    var skip = el("a", "skip-link", "跳到主要内容"); skip.href = "#main-content";
+    inner.appendChild(skip);
     var brand = el("a", "brand", C.brand.name); brand.href = "#/";
     brand.appendChild(el("span", "brand-dot", "•")); inner.appendChild(brand);
     var nav = el("nav", "nav");
@@ -84,6 +86,13 @@
     });
     var github = el("a", "nav-github", "GitHub ↗");
     github.href = "https://github.com/" + C.repo; github.target = "_blank"; github.rel = "noopener"; nav.appendChild(github);
+    var motion = el("button", "motion-toggle", "动效"); motion.type = "button";
+    var motionOff = false; try { motionOff = localStorage.getItem("study-buddy-motion") === "off"; } catch (e) {}
+    document.documentElement.dataset.motion = motionOff ? "off" : "on";
+    function syncMotionLabel() { motion.textContent = motionOff ? "动效关" : "动效开"; motion.setAttribute("aria-pressed", String(!motionOff)); motion.setAttribute("aria-label", motionOff ? "开启动效" : "关闭动效"); }
+    syncMotionLabel();
+    motion.addEventListener("click", function () { motionOff = !motionOff; try { localStorage.setItem("study-buddy-motion", motionOff ? "off" : "on"); } catch (e) {} syncMotionLabel(); window.location.reload(); });
+    nav.appendChild(motion);
     inner.appendChild(nav);
     var menu = el("button", "menu-toggle", "菜单"); menu.type = "button"; menu.setAttribute("aria-label", "打开导航"); menu.setAttribute("aria-expanded", "false");
     menu.addEventListener("click", function () { var open = !header.classList.contains("menu-open"); header.classList.toggle("menu-open", open); menu.setAttribute("aria-expanded", String(open)); menu.setAttribute("aria-label", open ? "关闭导航" : "打开导航"); });
@@ -114,6 +123,28 @@
     var section = el("section", "metrics section-shell reveal"); var grid = el("div", "metrics-grid");
     (C.metrics || []).forEach(function (metric) { var item = el("div", "metric"); item.appendChild(el("strong", null, metric.value)); item.appendChild(el("span", null, metric.label)); grid.appendChild(item); });
     section.appendChild(grid); return section;
+  }
+
+  function renderLearningLoop() {
+    var loop = C.learningLoop || {};
+    var section = el("section", "learning-loop section-shell");
+    var intro = el("div", "section-intro reveal");
+    intro.appendChild(el("div", "eyebrow", loop.kicker || "学习回路"));
+    intro.appendChild(el("h2", null, loop.title || "把每次学习都落到下一步。"));
+    intro.appendChild(el("p", null, loop.intro || ""));
+    section.appendChild(intro);
+    var grid = el("div", "loop-grid");
+    (loop.steps || []).forEach(function (step, index) {
+      var card = el("article", "loop-card reveal");
+      card.style.setProperty("--i", index);
+      card.appendChild(el("div", "loop-tag", step.tag));
+      card.appendChild(el("h3", null, step.title));
+      card.appendChild(el("p", null, step.detail));
+      if (index < loop.steps.length - 1) card.appendChild(el("span", "loop-arrow", "→"));
+      grid.appendChild(card);
+    });
+    section.appendChild(grid);
+    return section;
   }
 
   function renderWorkflow() {
@@ -154,7 +185,7 @@
     var actions = el("div", "hero-actions"); actions.appendChild(linkButton("查看使用指南", "#/guide", "button-primary magnetic")); actions.appendChild(linkButton("访问 GitHub", "https://github.com/" + C.repo, "button-ghost magnetic")); section.appendChild(actions); return section;
   }
 
-  function renderHome() { var page = el("div", "home-page"); page.appendChild(renderHero()); page.appendChild(renderMetrics()); page.appendChild(renderWorkflow()); page.appendChild(renderStyles()); page.appendChild(renderProof()); page.appendChild(renderCta()); return page; }
+  function renderHome() { var page = el("div", "home-page"); page.appendChild(renderHero()); page.appendChild(renderMetrics()); page.appendChild(renderLearningLoop()); page.appendChild(renderWorkflow()); page.appendChild(renderStyles()); page.appendChild(renderProof()); page.appendChild(renderCta()); return page; }
 
   function renderGuide() {
     var page = el("div", "inner-page"); var head = el("div", "inner-head reveal"); head.appendChild(el("div", "eyebrow", "START HERE")); head.appendChild(el("h1", null, C.guide.title)); head.appendChild(el("p", null, C.guide.intro)); page.appendChild(head);
@@ -174,7 +205,7 @@
   }
 
   function setupCanvasFallback(canvas, cleanup) {
-    if (!canvas || reduced || !canvas.getContext) return;
+    if (!canvas || motionDisabled() || !canvas.getContext) return;
     var context = canvas.getContext("2d");
     if (!context) return;
     var mobile = window.innerWidth < 700;
@@ -225,7 +256,7 @@
   }
 
   function setupWebGL(canvas, cleanup) {
-    if (!canvas || reduced) return;
+    if (!canvas || motionDisabled()) return;
     if (!window.THREE) { setupCanvasFallback(canvas, cleanup); return; }
     var THREE = window.THREE; var mobile = window.innerWidth < 700; var count = mobile ? 180 : 620; var scene = new THREE.Scene(); var camera = new THREE.PerspectiveCamera(42, 1, 0.1, 100); camera.position.z = 8; var renderer;
     try { renderer = new THREE.WebGLRenderer({ canvas: canvas, alpha: true, antialias: !mobile, powerPreference: "high-performance" }); } catch (err) { return; }
@@ -249,7 +280,7 @@
     var progress = el("div", "scroll-progress"); progress.appendChild(el("i")); document.body.appendChild(progress);
     function updateProgress() { var max = document.documentElement.scrollHeight - window.innerHeight; progress.firstChild.style.transform = "scaleX(" + (max > 0 ? window.scrollY / max : 0) + ")"; }
     window.addEventListener("scroll", updateProgress, { passive: true }); updateProgress(); cleanup.push(function () { window.removeEventListener("scroll", updateProgress); progress.remove(); });
-    if (reduced || !window.gsap) return;
+    if (motionDisabled() || !window.gsap) return;
     var gsap = window.gsap; if (window.ScrollTrigger) gsap.registerPlugin(window.ScrollTrigger); var heroNodes = root.querySelectorAll(".hero .reveal"); if (heroNodes.length) gsap.from(heroNodes, { opacity: 0, y: 24, duration: 0.8, stagger: 0.08, ease: "power3.out", delay: 0.12 });
     Array.prototype.forEach.call(root.querySelectorAll(".reveal:not(.hero .reveal)"), function (node) { if (window.ScrollTrigger) gsap.fromTo(node, { opacity: 0, y: 22 }, { opacity: 1, y: 0, duration: 0.7, ease: "power2.out", scrollTrigger: { trigger: node, start: "top 86%", once: true } }); });
     var pin = root.querySelector(".workflow-pin"); var track = root.querySelector(".workflow-track");
@@ -259,8 +290,8 @@
   }
 
   function mount(app) {
-    var cleanups = []; var top = renderTopbar(); app.appendChild(top.header); var notice = el("div", "version-strip", "v" + C.version + " 已发布"); var noticeLink = el("a", null, "查看更新日志 →"); noticeLink.href = "#/changelog"; notice.appendChild(noticeLink); app.appendChild(notice); var main = el("main", "site-main"); app.appendChild(main);
-    function route() { var value = location.hash.replace(/^#\/?/, ""); var id = value === "guide" ? "guide" : value === "changelog" ? "changelog" : "home"; var anchor = value === "workflow"; cleanups.splice(0).forEach(function (fn) { try { fn(); } catch (e) {} }); main.innerHTML = ""; main.appendChild(id === "guide" ? renderGuide() : id === "changelog" ? renderChangelog() : renderHome()); Array.prototype.forEach.call(top.nav.querySelectorAll("a[data-route]"), function (link) { var active = link.dataset.route === id; link.classList.toggle("active", active); if (active) link.setAttribute("aria-current", "page"); else link.removeAttribute("aria-current"); }); document.documentElement.dataset.view = id; window.scrollTo(0, 0); setupMotion(main, cleanups); var canvas = main.querySelector(".hero-canvas"); if (canvas) setupWebGL(canvas, cleanups); if (anchor) window.requestAnimationFrame(function () { var target = main.querySelector("#workflow"); if (target) target.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "start" }); }); }
+    var cleanups = []; var top = renderTopbar(); app.appendChild(top.header); var notice = el("div", "version-strip", "v" + C.version + " 已发布"); var noticeLink = el("a", null, "查看更新日志 →"); noticeLink.href = "#/changelog"; notice.appendChild(noticeLink); app.appendChild(notice); var main = el("main", "site-main"); main.id = "main-content"; main.tabIndex = -1; app.appendChild(main);
+    function route() { var value = location.hash.replace(/^#\/?/, ""); if (value === "main-content" && main.childNodes.length) return; var id = value === "guide" ? "guide" : value === "changelog" ? "changelog" : "home"; var anchor = value === "workflow"; cleanups.splice(0).forEach(function (fn) { try { fn(); } catch (e) {} }); main.innerHTML = ""; main.appendChild(id === "guide" ? renderGuide() : id === "changelog" ? renderChangelog() : renderHome()); Array.prototype.forEach.call(top.nav.querySelectorAll("a[data-route]"), function (link) { var active = link.dataset.route === id; link.classList.toggle("active", active); if (active) link.setAttribute("aria-current", "page"); else link.removeAttribute("aria-current"); }); document.documentElement.dataset.view = id; window.scrollTo(0, 0); setupMotion(main, cleanups); var canvas = main.querySelector(".hero-canvas"); if (canvas) setupWebGL(canvas, cleanups); if (anchor) window.requestAnimationFrame(function () { var target = main.querySelector("#workflow"); if (target) target.scrollIntoView({ behavior: motionDisabled() ? "auto" : "smooth", block: "start" }); }); }
     window.addEventListener("hashchange", route); route(); return { destroy: function () { window.removeEventListener("hashchange", route); cleanups.splice(0).forEach(function (fn) { try { fn(); } catch (e) {} }); top.header.remove(); notice.remove(); main.remove(); delete document.documentElement.dataset.view; } };
   }
 
