@@ -15,13 +15,42 @@
       parent.appendChild(n);
     });
   }
+  function fallbackCopy(text) {
+    return new Promise(function (resolve) {
+      var ta = document.createElement("textarea");
+      ta.value = text;
+      ta.setAttribute("readonly", "");
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      try {
+        ta.select();
+        if (!document.execCommand("copy")) throw new Error("copy command failed");
+      } finally {
+        document.body.removeChild(ta);
+      }
+      resolve();
+    });
+  }
+  function copyText(text) {
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+      return navigator.clipboard.writeText(text).catch(function () {
+        return fallbackCopy(text);
+      });
+    }
+    return fallbackCopy(text);
+  }
   function copyBtn(cmd, label, done) {
     var b = el("button", "copy", label);
     b.type = "button";
+    b.setAttribute("aria-live", "polite");
     b.addEventListener("click", function () {
-      navigator.clipboard.writeText(cmd).then(function () {
+      copyText(cmd).then(function () {
         b.textContent = done;
         setTimeout(function () { b.textContent = label; }, 1500);
+      }).catch(function () {
+        b.textContent = C.install.copyFailedLabel;
+        setTimeout(function () { b.textContent = label; }, 1800);
       });
     });
     return b;
@@ -75,7 +104,11 @@
   function window_(title) {
     var w = el("div", "win");
     var bar = el("div", "win-bar");
-    ["r", "y", "g"].forEach(function (c) { bar.appendChild(el("i", c)); });
+    ["r", "y", "g"].forEach(function (c) {
+      var dot = el("i", c);
+      dot.setAttribute("aria-hidden", "true");
+      bar.appendChild(dot);
+    });
     bar.appendChild(el("span", "win-t", title));
     w.appendChild(bar);
     return w;
@@ -95,14 +128,18 @@
     user.appendChild(el("span", "typed"));
     body.appendChild(user);
     var think = el("div", "cd-think");
-    think.appendChild(el("span", "cd-spark", "✻"));
+    var spark = el("span", "cd-spark", "✻");
+    spark.setAttribute("aria-hidden", "true");
+    think.appendChild(spark);
     think.appendChild(el("span", null, a.thinking));
     for (var i = 0; i < 3; i++) think.appendChild(el("b", "dot"));
     body.appendChild(think);
     a.tools.forEach(function (t, i) {
       var tl = el("div", "cd-tool");
       tl.style.setProperty("--i", i);
-      tl.appendChild(el("span", "cd-ok", "✓"));
+      var ok = el("span", "cd-ok", "✓");
+      ok.setAttribute("aria-hidden", "true");
+      tl.appendChild(ok);
       tl.appendChild(el("b", null, t.verb));
       tl.appendChild(el("code", null, t.target));
       body.appendChild(tl);
@@ -324,16 +361,22 @@
 
     function observeScenes() {
       if (observer) observer.disconnect();
+      var nodes = main.querySelectorAll(".scene, .g-sec, .log-item");
+      function activate(n) {
+        n.classList.add("active");
+        var u = n.querySelector(".msg.user");
+        if (u) typeInto(u, timers);
+      }
+      if (typeof IntersectionObserver === "undefined") {
+        Array.prototype.forEach.call(nodes, activate);
+        return;
+      }
       observer = new IntersectionObserver(function (entries) {
         entries.forEach(function (e) {
-          if (e.isIntersecting) {
-            e.target.classList.add("active");
-            var u = e.target.querySelector(".msg.user");
-            if (u) typeInto(u, timers);
-          }
+          if (e.isIntersecting) activate(e.target);
         });
       }, { threshold: opts.threshold });
-      main.querySelectorAll(".scene, .g-sec, .log-item").forEach(function (n) { observer.observe(n); });
+      Array.prototype.forEach.call(nodes, function (n) { observer.observe(n); });
     }
 
     function route() {
@@ -343,7 +386,12 @@
       timers.forEach(clearTimeout);
       timers = [];
       main.appendChild(id === "guide" ? viewGuide() : id === "changelog" ? viewChangelog() : viewHome());
-      Object.keys(links).forEach(function (k) { links[k].classList.toggle("on", k === id); });
+      Object.keys(links).forEach(function (k) {
+        var current = k === id;
+        links[k].classList.toggle("on", current);
+        if (current) links[k].setAttribute("aria-current", "page");
+        else links[k].removeAttribute("aria-current");
+      });
       document.documentElement.dataset.view = id;
       window.scrollTo(0, 0);
       observeScenes();

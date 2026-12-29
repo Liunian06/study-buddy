@@ -49,10 +49,13 @@ def install_hint():
 
 
 def _pdf_ok(path):
-    """唯一成功判据：文件存在且不为空。COM层的异常一律不参与成败判定"""
+    """以输出文件的PDF文件头判定转换是否成功。"""
     try:
         p = Path(path)
-        return p.is_file() and p.stat().st_size > 0
+        if not p.is_file():
+            return False
+        with p.open("rb") as f:
+            return f.read(5) == b"%PDF-"
     except OSError:
         return False
 

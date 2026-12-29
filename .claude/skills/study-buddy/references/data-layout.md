@@ -4,7 +4,7 @@
 
 ## 目录位置
 
-- 数据放在`<工作目录>/study-buddy-data/`，不放到别处，也不写进skill目录
+- 数据目录优先级为`--data-dir` > `STUDY_BUDDY_DATA_DIR` > `<工作目录>/study-buddy-data/`。用户数据与skill分开存放。
 - 每门课有两个资料目录：`原始资料/`放用户给的原件，只读不改；`课程资料/`放整理后的副本，由资料整理从`原始资料/`复制并改名得到，`ocr_cli.py`读的是这里的文件，`manifest.json`记录的也是这里的路径
 - 用户给的资料不在`原始资料/`里时，先复制进去再整理，不移动用户的原文件
 - `config.json`在数据目录根部，首次使用时用`ocr_cli.py --init-config`从[config.template.json](../assets/templates/config.template.json)生成，由用户填写；没做初始化直接处理资料时，脚本也会自动生成并按空配置继续，见[setup.md](setup.md)
