@@ -122,7 +122,7 @@ def progid_provider(progid):
         # 按split(" ")切会截断成"C:\Program"。所以直接在整条值里（小写化）找已知exe的基名
         base = _split_exe(raw).lower()
         name = Path(base).name or base
-        blob = (raw + " " + base + " " + name).lower()
+        blob = raw.lower()
         if any(e in blob for e in ("winword.exe", "powerpnt.exe", "excel.exe")):
             return "office"
         if any(e in blob for e in ("wps.exe", "wpp.exe", "et.exe", "wpscloudsvr.exe", "wpsoffice.exe")):

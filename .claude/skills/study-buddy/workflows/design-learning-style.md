@@ -30,8 +30,8 @@
    - 想看别的 → 再挑最多3种出样张
    - 都不满意 → 第6步
 6. 自己设计：
-   1. 让用户用大白话描述想要的讲法，或贴一段自己喜欢的讲法。已经说清的维度不再问
-   2. 只追问没说清的，一次不超过3个问题，答不上的用[style-guide.md](../references/style-guide.md)里的默认
+   1. 让用户用大白话描述想要的讲法，或贴一段自己喜欢的讲法
+   2. 只追问未说明的维度，每次最多3个问题，答不上则用[style-guide.md](../references/style-guide.md)里的默认
    3. 按[style-guide.md](../references/style-guide.md)的格式写出风格文件草稿，并用这个草稿写一份样张给用户看
    4. 按用户反馈修改风格文件和样张，直至确认。
    5. 风格里有与[style-guide.md](../references/style-guide.md)“不能改的边界”冲突的要求时，说明冲突在哪，只保留不冲突的部分
@@ -39,7 +39,7 @@
    - 自己设计或混搭的风格，写到`<数据目录>/学习风格/<名称>.md`
    - 按[偏好模板](../assets/templates/preference.template.md)新建或原地更新`学习偏好.md`的`当前风格`和`选定日期`，按需记录补充要求，保留`打印偏好`和已有记录。
    - 删除本轮未选中的样张。
-8. 返回调用流程。带学从下一节起用新风格。
+8. 返回调用流程（如[organize-materials.md](organize-materials.md)写讲义或[study-with-notes.md](study-with-notes.md)继续学）。带学从下一节起用新风格。
 
 ## 产出
 
@@ -52,7 +52,3 @@
 - 用户说“就用默认的”“你定”时，按第7步保存教科书式。
 - 用户明确选定长期讲法时，直接按第7步保存。
 - 考前≤3天跳过问答和样张，明确选定长期风格时按第7步保存，再回到调用流程。
-
-## 后续
-
-- 回到[organize-materials.md](organize-materials.md)写讲义，或回到[study-with-notes.md](study-with-notes.md)继续学

@@ -240,10 +240,10 @@ def load_config(data_dir, create=True):
 def office_to_pdf(src, out_pdf):
     """Office转PDF：Windows依次用Office COM、WPS COM、LibreOffice；macOS、Linux直接LibreOffice。细节见office_compat.py"""
     sys.path.insert(0, str(Path(__file__).resolve().parent))
-    from office_compat import OfficeUnavailable, convert_to_pdf
+    from office_compat import convert_to_pdf
     try:
         convert_to_pdf(src, out_pdf, log)
-    except (OfficeUnavailable, RuntimeError) as e:
+    except RuntimeError as e:
         fail_env(f"无法转换{src.name}：{e}；也可以手动另存为PDF再交给脚本，见references/setup.md")
 
 
@@ -2010,8 +2010,6 @@ def dry_run(files, types, course_dir, engine, vlm, fitz, sel, warnings):
                     row.update(status="待处理", pages=len(pages), pages_to_ocr=len(pages))
                 if row["pages_to_ocr"] == 0:
                     row["note"] = "解析已完成，只差图片转写"
-        except SystemExit:
-            raise
         except Exception as e:  # noqa: BLE001
             row.update(status="无法读取", error=str(e)[:200], pages_to_ocr=0)
         row["estimate"] = fmt_minutes(row["pages_to_ocr"], engine)
@@ -2099,7 +2097,7 @@ def main():
         warnings.append("oxr使用免费接口，同一时间只处理一个任务，速度较慢；有商业版key可填进config.json的oxr.api_key")
     elif first["label"] == "mineru轻量接口":
         warnings.append("mineru.api_key没填，使用mineru的免登录轻量接口（pipeline模型）：每块最多20页、10MB，"
-                        "只返回一份Markdown，没有分页，页码只能标到块级，也没有表格和公式识别；排队久或失败时退用后面的档位。"
+                        "只返回一份Markdown，没有分页，页码只能标到块级，也没有表格和公式识别。"
                         "到MinerU官网的API管理页创建token填进config.json的mineru.api_key，可用vlm模型和精确页码")
     vlm = Vlm(cfg["vlm"])
     if created:
@@ -2182,8 +2180,6 @@ def main():
                 md, n_pages, _ = assemble(mat, course_dir, mat["images"])
                 atomic_write_text(draft_path, md)
                 info = verify_and_summarize(mat, course_dir, len(pages))
-        except SystemExit:
-            raise
         except Exception as e:  # noqa: BLE001
             mat["status"] = "failed"
             info = {"id": mat["id"], "name": mat["name"], "status": "failed", "error": str(e)[:300]}
@@ -2219,11 +2215,10 @@ if __name__ == "__main__":
         sys.stderr.reconfigure(encoding="utf-8")
     try:
         main()
-        code = 0
     except SystemExit as e:
         code = e.code
     # 部分失败（退出码1）也提示：重跑前更新可能正好修掉问题
-    if code in (None, 0, 1):
+    if code in (0, 1):
         try:
             sys.path.insert(0, str(Path(__file__).resolve().parent))
             from check_update import notify_if_update

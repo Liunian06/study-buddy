@@ -11,7 +11,7 @@ Windows上三者（Office、WPS、LibreOffice）都没有时，转换步骤报�
 
 ## 环境要求
 
-- Windows 10/11（本机验证），或macOS、Linux。Windows上建议安装Office（PowerPoint和Word，本机验证版本为16.0），没装Office或COM失败时会改用WPS Office（下载 https://www.wps.cn ）或LibreOffice：Windows `winget install TheDocumentFoundation.LibreOffice`，macOS `brew install --cask libreoffice`，Linux `sudo apt install libreoffice`
+- Windows 10/11（本机验证），或macOS、Linux。Windows上建议安装Office（PowerPoint和Word，本机验证版本为16.0）；WPS Office下载 https://www.wps.cn ，LibreOffice安装命令见下方“LibreOffice”一节
 - Python≥3.11（本机验证版本为3.14）
 - OCR引擎有三家供应商：Paddle（百度，PaddleOCR-VL-1.8）、OXR（SoMark）、MinerU，key互不通用。默认用Paddle。没填某家的key时，该家只能用免费或免登录的接口（OXR免费接口、MinerU轻量接口），Paddle没有免费路径。
 - 自动选择和失败退路用同一条优先级链：**paddle key → oxr key（商业版）→ mineru key（精准解析）→ oxr免费接口 → mineru免登录轻量接口**。没填key的档位跳过（oxr免费接口、mineru轻量接口不需要key，永远在链里）；运行从第一个可用的档位开始，某一档失败时依次退到后面的档位，退用的原因记在摘要的`warnings`里。用`--engine`切换起点，或在`config.json`里写`engine`：
@@ -149,7 +149,7 @@ python3 -c "import pymupdf, requests, PIL; print('ok')" && soffice --version
 | `--init-config` | 只生成`config.json`（已存在不覆盖）然后退出，不需要传资料文件和`--course-dir` |
 | `--types` | `material`课件/参考资料、`textbook`教材、`past-exam`往年题、`assignment`作业要求；逗号分隔与文件一一对应，或只写一个应用到全部 |
 | `--pages` | 选页（从1起，如`10,17,20-22`）。接受正整数或升序区间，最多展开10万页。格式错误或页码越界时退出码为2 |
-| `--engine` | `paddle`、`oxr`或`mineru`，默认取`config.json`的`engine`，没写则用`paddle`。优先级链是paddle key → oxr key → mineru key → oxr免费接口 → mineru轻量接口：默认引擎是paddle但没填key时，从链上第一个可用的档位开始并在摘要的`warnings`里提示；`--engine oxr`或`mineru`从该家在链里最靠前的可用档位开始（有key用key，没有用免费或免登录接口）；运行中某一档失败，依次退到后面的档位；显式`--engine paddle`又没有key则报错退出，不悄悄换引擎 |
+| `--engine` | `paddle`、`oxr`或`mineru`，默认取`config.json`的`engine`，没写则用`paddle`。优先级链见上文“环境要求”：默认引擎是paddle但没填key时，从链上第一个可用的档位开始并在摘要的`warnings`里提示；`--engine oxr`或`mineru`从该家在链里最靠前的可用档位开始（有key用key，没有用免费或免登录接口）；运行中某一档失败，依次退到后面的档位；显式`--engine paddle`又没有key则报错退出，不悄悄换引擎 |
 | `--keep-temp` | 保留临时PDF和切块 |
 | `--dry-run` | 离线校验参数并预估页数、OCR引擎和耗时，无需key。成功时退出码为0，磁盘写入限于Office预转换缓存 |
 

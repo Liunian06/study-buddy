@@ -163,7 +163,6 @@ def build(engine, miktex, work, defs):
     """最多三遍：目录、引用、longtable需要多遍才稳定。返回(日志, 错误列表)"""
     text, errors = "", []
     for i in range(3):
-        (work / "out.pdf").unlink(missing_ok=True) if i == 0 else None
         text, rc = run_once(engine, miktex, work, defs)
         errors = parse_errors(text)
         if not errors and rc != 0 and not (work / "out.pdf").exists():
@@ -223,7 +222,7 @@ def parse_fill(text):
     if not vals:
         return None
     try:
-        return round(min(max(int(vals[-1]), 0), 100) / 100, 2)
+        return round(min(int(vals[-1]), 100) / 100, 2)
     except ValueError:
         return None
 
@@ -282,7 +281,6 @@ def main():
                     result.update(status="error", message=f"输出文件被占用，请先关闭它：{out}")
                 else:
                     result.update(status="ok", pdf=str(out), last_page_fill=parse_fill(text))
-                    result.pop("errors", None)
                     code = 0
             else:
                 result.update(status="overflow",
@@ -306,10 +304,9 @@ if __name__ == "__main__":
         sys.stderr.reconfigure(encoding="utf-8")
     try:
         main()
-        code = 0
     except SystemExit as e:
         code = e.code
-    if code in (None, 0, 1):
+    if code in (0, 1):
         try:
             sys.path.insert(0, str(Path(__file__).resolve().parent))
             from check_update import notify_if_update

@@ -147,7 +147,7 @@ def changelog_between(text: str, local_t: Tuple[int, ...], latest_t: Tuple[int, 
             sections.append([parse_version(m.group(1)), [line]])
         elif sections:
             sections[-1][1].append(line)
-    picked = ["\n".join(body).strip() for v, body in sections if v and local_t < v <= latest_t]
+    picked = ["\n".join(body).strip() for v, body in sections if local_t < v <= latest_t]
     out = "\n\n".join(picked)
     if len(out) > MAX_CHANGELOG_CHARS:
         out = out[:MAX_CHANGELOG_CHARS].rstrip() + "\n……（内容较长，已截断，完整内容见上面的更新内容链接）"
