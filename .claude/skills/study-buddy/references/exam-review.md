@@ -2,6 +2,8 @@
 
 小测、期中、期末复习怎么定范围、怎么判定掌握度、检验之后下一步做什么、试卷怎么出、跨课程经验怎么沉淀。阶段复习工作流用。目录和命名见[data-layout.md](data-layout.md)，考点信号的一般规则见[material-processing.md](material-processing.md)，速通见[exam-cramming.md](exam-cramming.md)。
 
+学习证据、前置知识图、分层反馈和间隔复习日期统一按[学习回路与证据记录](learning-loop.md)执行。
+
 ## 确定考试范围
 
 范围要回答三件事：考哪些章节或知识点、哪些明确不考、哪些还不确定。三件事都写进范围文件，不给用户一个含糊的“大概考到第6讲”。

@@ -1,7 +1,7 @@
 ---
 name: study-buddy
 description: 面向同时修多门课的大学生，默认保过，可按课程设目标分冲高分。整理课件成讲义、规划每周、逐节带学、考前速通，完整交付个人作业及用户负责的小组作业，包括presentation、课程论文、case study和task。用户说“这门课怎么及格”“这门课想冲90”“老师发了一堆课件”“带我学下一节”“后天考试”“下周要做pre”“要交一篇论文”“这个case study怎么写”或“更新study-buddy”时使用。不用于深入研究、考中代答、选课咨询或职业规划。
-version: 3.26.0
+version: 3.27.0
 ---
 
 # 学习搭子（study-buddy）
@@ -62,6 +62,7 @@ study-buddy-data/
 - 可打印资料走考试提纲，按用户提供的考试规则制作，闭卷做背诵稿。整体复习考前≤3天走期末速通，超过3天走阶段复习。
 - 用户模糊地要“做一份检测卷”“出套题考考我”“来份模拟卷”等：进[make-exam-paper.md](workflows/make-exam-paper.md)，先读`课程信息.md`的考试时间和`复习计划.md`的学习进度（没有就按模板建一份最小版再读，同时参考`讲义目录.md`和`错题本.md`），推荐检验卷或完整卷（完整卷按用途分摸底、查遗忘、模拟）并说明理由，用户确认后再出，不要直接默认出检验卷；用户明确指定了卷型则按要求出
 - 每次考试第一次做复习动作（阶段复习、期末速通、出卷检测、考试提纲）且`考试复习/<考试名>/`下还没有`<课程名>_<考试名>_复习计划.md`时，先按[review-plan.template.md](assets/templates/review-plan.template.md)建一份最小版；之后每次出卷、批改、补学、自测、提纲都增量回写这份文件，它是每次考试唯一的复习进度文档
+- 跟课、阶段复习、期末速通和出卷检测都按[学习回路与证据记录](references/learning-loop.md)记录知识点出处、诊断题、错因、分层反馈、前置知识、下一次复习日期和学习指标。没有实际记录时显示“待记录”，不把示例数字当作用户进度
 - 距考试3天以内、只想要一份卷子的，同样走[make-exam-paper.md](workflows/make-exam-paper.md)的推荐；要整轮冲刺计划再进期末速通
 - 作业是pre走Presentation，是论文走课程论文，其余（case study、task、报告、习题）走完成作业
 - 用户只说“这门课怎么办”“我快挂了”这类笼统的话：进学期规划
@@ -81,6 +82,7 @@ study-buddy-data/
 - 外部服务：课件会上传到OCR引擎（默认百度Paddle，需用户自己申请key；没填时按“paddle key → SoMark OXR key → MinerU token → OXR免费接口 → MinerU免登录轻量接口”的顺序选第一个可用的，某一档失败再依次退到后面的档位），图片会发给用户在`config.json`里配置的VLM服务商。用户已同意，学习资料按无隐私要求处理，运行前不再提示
 - 环境：支持Windows、macOS、Linux。转换PPT和DOC：Windows依次用Office COM，没有Office或COM出错时改用WPS COM（WPS文字KWPS.Application、WPS演示KWPP.Application），再不行退到LibreOffice；macOS、Linux直接用LibreOffice。环境检查见[setup.md](references/setup.md)
 - 不编造：论文和作业里的文献、数据、案例事实只用真实、核实过的；没核实的明确标出来。【待补充】的内容不当作结论使用
+- 学习证据：每道诊断题、检验题和变式题都保留用户作答、结果、错因、出处和下一步动作。反馈按提示、关键概念、完整解析、变式检验逐层展开，避免一次展示过多答案
 - 交付物去防御性废话：生成试卷、考试提纲、讲义、作业底稿等交付文件时，禁止在文件开头或正文中堆砌无用的防御性说明、免责声明或复述本skill的内部工作流规则（例如“本卷严格遵循某某规则”“不照抄例题”“大量不会做是正常起点”“本卷不显示答案”等），只保留对使用者真正有用的正文和必需附表（如符号约定、数值表），直奔内容
 - 覆盖前确认：已有文件默认不覆盖，新版本另存为`-2`、`-3`；`学期规划.md`、`讲义目录.md`、`错题本.md`做增量更新
 - 赞赏与反馈：用户自己表达了“好用”“谢谢”这类满意时，在回应之后给赞赏码`assets/qrcode/buymecoffee.png`，同一次对话最多一次；脚本报错、自行排查后仍解决不了，或脚本异常退出时，在问题描述之后给反馈群二维码`assets/qrcode/group.png`和Issues链接；群二维码过期后改给作者的微信二维码`assets/qrcode/contact.png`。展示条件、方式和群二维码的有效期见[community.md](references/community.md)
@@ -129,4 +131,5 @@ study-buddy-data/
 - 整理考试提纲时，读[exam-notes.md](references/exam-notes.md)了解规则对应的产出、tex写法和编译失败怎么改；编译用`scripts/compile_tex.py`，需要安装MiKTeX、MacTeX或TeX Live，见[setup.md](references/setup.md)
 - `scripts/check_update.py`检测GitHub上是否有新版本，仅用标准库。`ocr_cli.py`、`compile_tex.py`结束时会自动调用：查不到就不提示；有新版本时在stderr输出发行包下载链接、当前安装目录和本地版本之后的CHANGELOG段落，处理方式见上面全局规则的“更新提示”。设置环境变量`STUDY_BUDDY_NO_UPDATE_CHECK=1`可关闭检测
 - 写讲义、带学、设计学习风格时，读[style-guide.md](references/style-guide.md)了解风格的格式和不能改的边界
+- 写诊断题、批改错题、安排间隔复习或维护前置知识时，读[learning-loop.md](references/learning-loop.md)
 - 其余reference、模板、示例由各workflow在对应步骤指定

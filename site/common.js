@@ -130,7 +130,7 @@
     var section = el("section", "learning-loop section-shell");
     var intro = el("div", "section-intro reveal");
     intro.appendChild(el("div", "eyebrow", loop.kicker || "学习回路"));
-    intro.appendChild(el("h2", null, loop.title || "把每次学习都落到下一步。"));
+    var title = el("h2", null, loop.title || "把每次学习都落到下一步。"); title.id = "learning-loop-title"; section.setAttribute("aria-labelledby", title.id); intro.appendChild(title);
     intro.appendChild(el("p", null, loop.intro || ""));
     section.appendChild(intro);
     var grid = el("div", "loop-grid");
@@ -145,6 +145,58 @@
     });
     section.appendChild(grid);
     return section;
+  }
+
+  function renderLearningConsole() {
+    var data = C.learningConsole || {};
+    var section = el("section", "learning-console section-shell");
+    var intro = el("div", "section-intro reveal");
+    intro.appendChild(el("div", "eyebrow", data.kicker || "学习控制台"));
+    var title = el("h2", null, data.title || "每一道题都留下证据。"); title.id = "learning-console-title"; section.setAttribute("aria-labelledby", title.id); intro.appendChild(title);
+    intro.appendChild(el("p", null, data.intro || ""));
+    section.appendChild(intro);
+
+    var grid = el("div", "console-grid");
+    var diagnostic = el("article", "diagnostic-card reveal");
+    diagnostic.appendChild(el("div", "console-label", "01 · 诊断证据"));
+    diagnostic.appendChild(el("div", "source-chip", data.source || "演示来源"));
+    diagnostic.appendChild(el("div", "knowledge-line", "知识点 · " + (data.knowledge || "待记录") + "　前置 · " + (data.prerequisite || "无")));
+    diagnostic.appendChild(el("h3", null, data.question || "先回答一个问题。"));
+    var options = el("div", "diagnostic-options"); options.setAttribute("role", "group"); options.setAttribute("aria-label", "诊断题选项");
+    var feedback = data.feedback || {};
+    var status = el("div", "diagnostic-status", "先选一个答案，系统再展开分层反馈。"); status.setAttribute("aria-live", "polite");
+    var panel = el("div", "feedback-panel", "选择答案后，可以按需查看提示、关键概念、完整解析或变式检验。"); panel.setAttribute("aria-live", "polite");
+    var feedbackActions = el("div", "feedback-actions");
+    var feedbackLevels = [["hint", "给提示"], ["concept", "看关键概念"], ["explanation", "看完整解析"], ["variant", "来一道变式题"]];
+    var actionButtons = [];
+    feedbackLevels.forEach(function (entry) {
+      var action = el("button", "feedback-action", entry[1]); action.type = "button"; action.dataset.level = entry[0]; action.disabled = true; feedbackActions.appendChild(action); actionButtons.push(action);
+    });
+    function showFeedback(level) { panel.textContent = feedback[level] || "待补充反馈"; Array.prototype.forEach.call(actionButtons, function (button) { button.classList.toggle("active", button.dataset.level === level); }); }
+    actionButtons.forEach(function (button) { button.addEventListener("click", function () { showFeedback(button.dataset.level); }); });
+    (data.options || []).forEach(function (option, index) {
+      var button = el("button", "diagnostic-option", String.fromCharCode(65 + index) + "  " + option); button.type = "button"; button.dataset.index = index;
+      button.addEventListener("click", function () {
+        Array.prototype.forEach.call(options.children, function (child) { child.classList.remove("selected", "correct", "incorrect"); child.setAttribute("aria-pressed", "false"); });
+        var correct = index === data.correct; button.classList.add("selected", correct ? "correct" : "incorrect"); button.setAttribute("aria-pressed", "true");
+        status.textContent = correct ? "答对了 · 先看关键概念，再用变式题确认迁移。" : "还需要补一下 · 先看提示，再回到前置条件。";
+        actionButtons.forEach(function (action) { action.disabled = false; }); showFeedback(correct ? "concept" : "hint");
+      }); options.appendChild(button);
+    });
+    diagnostic.appendChild(options); diagnostic.appendChild(status); diagnostic.appendChild(panel); diagnostic.appendChild(feedbackActions); grid.appendChild(diagnostic);
+
+    var planning = el("article", "planning-card reveal");
+    planning.appendChild(el("div", "console-label", "02 · 下一步计划"));
+    var map = el("div", "knowledge-map");
+    (data.map || []).forEach(function (node, index) { var item = el("div", "map-node " + (node.state || "")); item.appendChild(el("span", null, node.label)); item.appendChild(el("small", null, node.state)); map.appendChild(item); if (index < data.map.length - 1) map.appendChild(el("span", "map-arrow", "→")); });
+    planning.appendChild(map);
+    var schedule = el("div", "schedule-list");
+    (data.schedule || []).forEach(function (item, index) { var row = el("div", "schedule-row" + (index === 0 ? " current" : "")); row.appendChild(el("b", null, item.day)); var body = el("div", "schedule-body"); body.appendChild(el("strong", null, item.action)); body.appendChild(el("span", null, item.detail)); row.appendChild(body); row.appendChild(el("small", null, item.state)); schedule.appendChild(row); });
+    planning.appendChild(schedule);
+    var metricStrip = el("div", "console-metrics");
+    (data.metrics || []).forEach(function (metric) { var item = el("div", "console-metric"); item.appendChild(el("strong", null, metric.value)); item.appendChild(el("span", null, metric.label)); metricStrip.appendChild(item); });
+    planning.appendChild(metricStrip); grid.appendChild(planning);
+    section.appendChild(grid); return section;
   }
 
   function renderWorkflow() {
@@ -185,7 +237,7 @@
     var actions = el("div", "hero-actions"); actions.appendChild(linkButton("查看使用指南", "#/guide", "button-primary magnetic")); actions.appendChild(linkButton("访问 GitHub", "https://github.com/" + C.repo, "button-ghost magnetic")); section.appendChild(actions); return section;
   }
 
-  function renderHome() { var page = el("div", "home-page"); page.appendChild(renderHero()); page.appendChild(renderMetrics()); page.appendChild(renderLearningLoop()); page.appendChild(renderWorkflow()); page.appendChild(renderStyles()); page.appendChild(renderProof()); page.appendChild(renderCta()); return page; }
+  function renderHome() { var page = el("div", "home-page"); page.appendChild(renderHero()); page.appendChild(renderMetrics()); page.appendChild(renderLearningLoop()); page.appendChild(renderLearningConsole()); page.appendChild(renderWorkflow()); page.appendChild(renderStyles()); page.appendChild(renderProof()); page.appendChild(renderCta()); return page; }
 
   function renderGuide() {
     var page = el("div", "inner-page"); var head = el("div", "inner-head reveal"); head.appendChild(el("div", "eyebrow", "START HERE")); head.appendChild(el("h1", null, C.guide.title)); head.appendChild(el("p", null, C.guide.intro)); page.appendChild(head);

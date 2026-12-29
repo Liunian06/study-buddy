@@ -10,6 +10,7 @@ on:
     paths:
       - 'site/**'
       - '.github/scripts/inject_site.py'
+      - '.github/scripts/check_site_budget.py'
       - '.github/workflows/pages.yml'
   workflow_call:
   workflow_dispatch:
@@ -31,6 +32,9 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v7
+
+      - name: 检查站点性能预算
+        run: python3 .github/scripts/check_site_budget.py site
 
       - name: 准备站点（排除开发文档并注入版本与更新日志）
         run: |

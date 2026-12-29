@@ -9,7 +9,7 @@ window.SITE_CONTENT = {
     description: "把课件整理成讲义，规划每周，按讲义带学，考前速通，作业和论文直接出成品。",
   },
   repo: "Liunian06/study-buddy",
-  version: "3.26.0",
+  version: "3.27.0",
   nav: [
     { id: "home", label: "首页", hash: "#/" },
     { id: "guide", label: "使用指南", hash: "#/guide" },
@@ -116,7 +116,7 @@ window.SITE_CONTENT = {
     { value: "12", label: "条学习工作流" },
     { value: "4", label: "种讲解风格" },
     { value: "≤3天", label: "自动切直讲" },
-    { value: "v3.26.0", label: "当前版本" }
+    { value: "v3.27.0", label: "当前版本" }
   ],
   learningLoop: {
     kicker: "把学习做成回路",
@@ -127,6 +127,39 @@ window.SITE_CONTENT = {
       { tag: "02 · 检索", title: "主动回忆", detail: "先回答，再看讲解和原始材料。" },
       { tag: "03 · 支架", title: "补学", detail: "针对错点换讲法，补上前置概念。" },
       { tag: "04 · 保持", title: "间隔复习", detail: "把错题和重点排进后续清单。" }
+    ]
+  },
+  learningConsole: {
+    kicker: "学习控制台 · 交互演示",
+    title: "每一道题都留下证据，下一步有依据。",
+    intro: "示例展示来源定位、分层反馈、前置关系和间隔复习如何接在一起。真实学习时，数字只来自你的检验记录。",
+    source: "演示来源 · 教材《消费者选择理论》p.03",
+    knowledge: "预算线变化",
+    prerequisite: "预算约束",
+    question: "价格下降、收入和另一种商品价格不变时，预算线会怎样变化？",
+    options: ["平行向外移动", "围绕另一轴截距向外旋转", "平行向内移动", "保持不变"],
+    correct: 1,
+    feedback: {
+      hint: "先看哪一个截距发生变化，再判断预算线的旋转方向。",
+      concept: "另一种商品价格和收入不变，它的截距保持不变。价格下降的商品截距增加，因此预算线围绕另一轴截距向外旋转。",
+      explanation: "预算线由收入和两种商品价格共同决定。目标商品价格下降后，同样收入可以买到更多该商品，目标商品截距变大，另一截距保持不变，所以预算线围绕另一截距向外旋转。",
+      variant: "如果收入增加、两种商品价格都不变，预算线会怎样变化？先用一句话说明理由。"
+    },
+    schedule: [
+      { day: "今天", action: "诊断题", detail: "先回答，再展开反馈", state: "当前" },
+      { day: "明天", action: "同点重测", detail: "换一个数字和场景", state: "待安排" },
+      { day: "+3 天", action: "变式题", detail: "检查能否迁移", state: "待安排" },
+      { day: "+7 天", action: "查遗忘", detail: "回到完整范围", state: "待安排" }
+    ],
+    map: [
+      { label: "预算约束", state: "前置" },
+      { label: "预算线变化", state: "当前" },
+      { label: "消费者均衡", state: "后续" }
+    ],
+    metrics: [
+      { value: "待记录", label: "知识点覆盖率" },
+      { value: "待记录", label: "复发率" },
+      { value: "待记录", label: "来源完整率" }
     ]
   },
   brand: {
@@ -167,6 +200,7 @@ window.SITE_CONTENT = {
       title: "更新日志",
       subtitle: "每次更新都有记录。",
       changelog: [
+        { version: "3.27.0", date: "2026-12-29", items: ["新增学习回路交互演示，补充来源证据、分层反馈、前置知识和间隔复习规则。"] },
         { version: "3.26.0", date: "2026-12-29", items: ["统一定位为默认保过，可按课程设目标分冲高分。"] },
         { version: "3.25.0", date: "2026-12-29", items: ["精简技能目录说明，完整清单移至参考文档。"] },
         { version: "3.24.0", date: "2026-12-29", items: ["新增大白话式，考前≤3天默认直讲。"] },

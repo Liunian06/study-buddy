@@ -27,6 +27,7 @@ study-buddy/
 │   ├── material-processing.md         # 范围确认、草稿与图片转写读法、知识重排、考点信号、讲义写法
 │   ├── semester-planning.md           # 截止时间倒排、风险排序、每周负荷
 │   ├── guided-study.md                # 讲解深度、换讲法、小测题型、错题记录
+│   ├── learning-loop.md               # 来源证据、分层反馈、前置知识、间隔复习与指标
 │   ├── style-guide.md                 # 学习风格的格式、位置、约束与设计方法
 │   ├── styles/
 │   │   ├── textbook.md                # 教科书式（默认）
@@ -60,6 +61,7 @@ study-buddy/
 │   │   ├── mistakes.template.md       # 错题本
 │   │   ├── cram-plan.template.md      # 速通计划
 │   │   ├── review-plan.template.md    # 阶段复习计划（知识点与掌握度、最小记忆包、交付物、执行记录）
+│   │   ├── learning-loop.template.md  # 单课学习回路（证据、前置关系、复习队列与指标）
 │   │   ├── exam-scope.template.md     # 阶段复习的考试范围
 │   │   ├── simulation-paper.template.md # 模拟卷（检验卷、完整卷；完整卷分摸底/查遗忘/模拟）
 │   │   ├── answer-sheet.template.md   # 模拟卷答题卡
@@ -99,5 +101,6 @@ study-buddy/
     ├── office_compat.py               # 跨平台Office转PDF（Windows依次用Office COM、WPS COM、LibreOffice），供OCR与PPT视觉自检调用
     ├── compile_tex.py                 # 用xelatex编译提纲为PDF，支持填空版与页数上限检查
     ├── check_env.py                   # 只读检查平台、Python包、LibreOffice、TeX，列出缺失项与安装命令
+    ├── review_schedule.py             # 根据检验结果计算下一次复习日期
     └── check_update.py                # 版本检测，由ocr_cli.py和compile_tex.py在结束时调用
 ```
