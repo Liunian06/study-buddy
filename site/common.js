@@ -41,6 +41,8 @@
   function copyButton(text) {
     var button = el("button", "copy-button magnetic", C.install.copyLabel || "复制");
     button.type = "button";
+    button.setAttribute("aria-live", "polite");
+    button.setAttribute("aria-label", "复制安装命令");
     button.addEventListener("click", function () {
       copyText(text).then(function () {
         button.textContent = C.install.copiedLabel || "已复制";
@@ -83,8 +85,10 @@
     var github = el("a", "nav-github", "GitHub ↗");
     github.href = "https://github.com/" + C.repo; github.target = "_blank"; github.rel = "noopener"; nav.appendChild(github);
     inner.appendChild(nav);
-    var menu = el("button", "menu-toggle", "菜单"); menu.type = "button"; menu.setAttribute("aria-label", "打开导航");
-    menu.addEventListener("click", function () { header.classList.toggle("menu-open"); }); inner.appendChild(menu);
+    var menu = el("button", "menu-toggle", "菜单"); menu.type = "button"; menu.setAttribute("aria-label", "打开导航"); menu.setAttribute("aria-expanded", "false");
+    menu.addEventListener("click", function () { var open = !header.classList.contains("menu-open"); header.classList.toggle("menu-open", open); menu.setAttribute("aria-expanded", String(open)); menu.setAttribute("aria-label", open ? "关闭导航" : "打开导航"); });
+    Array.prototype.forEach.call(nav.querySelectorAll("a"), function (link) { link.addEventListener("click", function () { header.classList.remove("menu-open"); menu.setAttribute("aria-expanded", "false"); menu.setAttribute("aria-label", "打开导航"); }); });
+    inner.appendChild(menu);
     header.appendChild(inner); return { header: header, nav: nav };
   }
 
@@ -129,8 +133,8 @@
     var shell = el("div", "style-demo reveal"); var tabs = el("div", "style-tabs"); var preview = el("div", "style-preview");
     var active = (C.styles || [])[0] || { name: "教科书式", cue: "", sample: "" };
     (C.styles || []).forEach(function (style, index) {
-      var tab = el("button", "style-tab" + (index === 0 ? " active" : "")); tab.type = "button"; tab.appendChild(el("span", "tab-index", "0" + (index + 1))); tab.appendChild(el("b", null, style.name)); tab.appendChild(el("small", null, style.cue));
-      tab.addEventListener("click", function () { Array.prototype.forEach.call(tabs.children, function (child) { child.classList.remove("active"); }); tab.classList.add("active"); active = style; preview.classList.remove("pulse"); void preview.offsetWidth; preview.classList.add("pulse"); preview.querySelector(".preview-name").textContent = style.name; preview.querySelector(".preview-cue").textContent = style.cue; preview.querySelector(".preview-text").textContent = style.sample; }); tabs.appendChild(tab);
+      var tab = el("button", "style-tab" + (index === 0 ? " active" : "")); tab.type = "button"; tab.setAttribute("aria-selected", String(index === 0)); tab.appendChild(el("span", "tab-index", "0" + (index + 1))); tab.appendChild(el("b", null, style.name)); tab.appendChild(el("small", null, style.cue));
+      tab.addEventListener("click", function () { Array.prototype.forEach.call(tabs.children, function (child) { child.classList.remove("active"); child.setAttribute("aria-selected", "false"); }); tab.classList.add("active"); tab.setAttribute("aria-selected", "true"); active = style; preview.classList.remove("pulse"); void preview.offsetWidth; preview.classList.add("pulse"); preview.querySelector(".preview-name").textContent = style.name; preview.querySelector(".preview-cue").textContent = style.cue; preview.querySelector(".preview-text").textContent = style.sample; }); tabs.appendChild(tab);
     });
     preview.appendChild(el("div", "preview-top", "当前讲法")); preview.appendChild(el("div", "preview-name", active.name)); preview.appendChild(el("div", "preview-cue", active.cue)); preview.appendChild(el("p", "preview-text", active.sample)); preview.appendChild(el("div", "preview-foot", "可随时切换 · 保留你的学习偏好"));
     shell.appendChild(tabs); shell.appendChild(preview); section.appendChild(shell); return section;
@@ -256,7 +260,7 @@
 
   function mount(app) {
     var cleanups = []; var top = renderTopbar(); app.appendChild(top.header); var notice = el("div", "version-strip", "v" + C.version + " 已发布"); var noticeLink = el("a", null, "查看更新日志 →"); noticeLink.href = "#/changelog"; notice.appendChild(noticeLink); app.appendChild(notice); var main = el("main", "site-main"); app.appendChild(main);
-    function route() { var value = location.hash.replace(/^#\/?/, ""); var id = value === "guide" ? "guide" : value === "changelog" ? "changelog" : "home"; cleanups.splice(0).forEach(function (fn) { try { fn(); } catch (e) {} }); main.innerHTML = ""; main.appendChild(id === "guide" ? renderGuide() : id === "changelog" ? renderChangelog() : renderHome()); Array.prototype.forEach.call(top.nav.querySelectorAll("a[data-route]"), function (link) { var active = link.dataset.route === id; link.classList.toggle("active", active); if (active) link.setAttribute("aria-current", "page"); else link.removeAttribute("aria-current"); }); document.documentElement.dataset.view = id; window.scrollTo(0, 0); setupMotion(main, cleanups); var canvas = main.querySelector(".hero-canvas"); if (canvas) setupWebGL(canvas, cleanups); }
+    function route() { var value = location.hash.replace(/^#\/?/, ""); var id = value === "guide" ? "guide" : value === "changelog" ? "changelog" : "home"; var anchor = value === "workflow"; cleanups.splice(0).forEach(function (fn) { try { fn(); } catch (e) {} }); main.innerHTML = ""; main.appendChild(id === "guide" ? renderGuide() : id === "changelog" ? renderChangelog() : renderHome()); Array.prototype.forEach.call(top.nav.querySelectorAll("a[data-route]"), function (link) { var active = link.dataset.route === id; link.classList.toggle("active", active); if (active) link.setAttribute("aria-current", "page"); else link.removeAttribute("aria-current"); }); document.documentElement.dataset.view = id; window.scrollTo(0, 0); setupMotion(main, cleanups); var canvas = main.querySelector(".hero-canvas"); if (canvas) setupWebGL(canvas, cleanups); if (anchor) window.requestAnimationFrame(function () { var target = main.querySelector("#workflow"); if (target) target.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "start" }); }); }
     window.addEventListener("hashchange", route); route(); return { destroy: function () { window.removeEventListener("hashchange", route); cleanups.splice(0).forEach(function (fn) { try { fn(); } catch (e) {} }); top.header.remove(); notice.remove(); main.remove(); delete document.documentElement.dataset.view; } };
   }
 
