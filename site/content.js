@@ -9,7 +9,7 @@ window.SITE_CONTENT = {
     description: "把课件整理成讲义，规划每周，按讲义带学，考前速通，作业和论文直接出成品。",
   },
   repo: "Liunian06/study-buddy",
-  version: "1.0.0",
+  version: "3.26.0",
   nav: [
     { id: "home", label: "首页", hash: "#/" },
     { id: "guide", label: "使用指南", hash: "#/guide" },
@@ -92,6 +92,32 @@ window.SITE_CONTENT = {
     toast: "考试复习/期末/微观经济学_期末_速通计划.md",
     narration: "pre、课程论文、case study也一样，直接出完整成品，转成docx或pdf提交。",
   },
+  workflows: [
+    { id: "organize", index: "01", title: "资料整理", label: "课件 → 讲义", detail: "OCR + VLM 转写课件、教材与往年题，按知识点重排并标出考点。", icon: "↗" },
+    { id: "plan", index: "02", title: "学期规划", label: "截止时间 → 清单", detail: "按截止时间倒排，算出目标线与分差，每周先保过，再分配冲高分时间。", icon: "⌁" },
+    { id: "teach", index: "03", title: "跟课带学", label: "讲解 → 小测", detail: "按课程讲义逐节推进，记错题、查遗忘，考前≤3天自动切到直讲。", icon: "✦" },
+    { id: "review", index: "04", title: "阶段复习", label: "摸底 → 补学 → 检验", detail: "先摸底，再补学和检验，练到目标档位后用完整卷查遗忘。", icon: "◎" },
+    { id: "cram", index: "05", title: "期末速通", label: "剩余时间 → 优先级", detail: "把高频考点、模拟卷和速记清单压进最后三天，安排每小时的动作。", icon: "↯" },
+    { id: "notes", index: "06", title: "考试提纲", label: "规则 → 可打印 PDF", detail: "开卷提纲、A4 七栏小抄、教材查阅指南、闭卷背诵稿与填空版。", icon: "▤" },
+    { id: "paper", index: "07", title: "课程论文", label: "选题 → 交稿", detail: "按课程要求完成结构、论证和 GB/T 7714 引用，导出 docx 或 PDF。", icon: "⌘" },
+    { id: "pre", index: "08", title: "Presentation", label: "PPTX + 讲稿 + Q&A", detail: "从大纲到逐页讲稿和 Q&A，生成可以直接排练的演示成品。", icon: "▥" },
+    { id: "case", index: "09", title: "Case Study", label: "材料 → 完整交付", detail: "拆题、找证据、写分析和提交文件，提交语言每次先问你。", icon: "◌" },
+    { id: "assign", index: "10", title: "作业交付", label: "Task → 成品", detail: "习题、task 和小组分工按截止日期建档，保留版本与检查清单。", icon: "✓" },
+    { id: "ocr", index: "11", title: "图片转写", label: "图片 → 可检索文本", detail: "用 OCR + VLM 处理扫描页、图表与公式，图像内容也进入讲义。", icon: "⌗" },
+    { id: "score", index: "12", title: "目标线管理", label: "保过 → 冲高分", detail: "每门课都可设目标分，实时看到已得分、所需分和下一步最值动作。", icon: "↗" }
+  ],
+  styles: [
+    { id: "textbook", name: "教科书式", cue: "定义清楚，逐步推导", sample: "先给定义，再沿着条件一步一步推导，最后用一个例题确认你真的会做。" },
+    { id: "socratic", name: "苏格拉底式", cue: "提问引导，自己想通", sample: "如果预算不变而价格下降，你觉得最先改变的是哪一段？先说你的直觉。" },
+    { id: "story", name: "故事式", cue: "从场景进入概念", sample: "想象你只有一张饭卡，要在两家食堂之间分配午餐，这就是消费者选择。" },
+    { id: "plain", name: "大白话式", cue: "短句直讲，听不懂就换", sample: "钱就这么多，买这个多一点，那个就得少一点。最后要选最划算的组合。" }
+  ],
+  metrics: [
+    { value: "12", label: "条学习工作流" },
+    { value: "4", label: "种讲解风格" },
+    { value: "≤3天", label: "自动切直讲" },
+    { value: "v3.26.0", label: "当前版本" }
+  ],
   brand: {
     name: "Study Buddy",
     tagline: "默认保过，按课冲高分",
@@ -130,7 +156,11 @@ window.SITE_CONTENT = {
       title: "更新日志",
       subtitle: "每次更新都有记录。",
       changelog: [
-        { version: "1.0.0", date: "2026-10-29", items: ["初始版本，包含工作流：资料整理、学期规划、跟课学习、期末速通、Presentation、课程论文、完成作业"] },
+        { version: "3.26.0", date: "2026-12-29", items: ["统一定位为默认保过，可按课程设目标分冲高分。"] },
+        { version: "3.25.0", date: "2026-12-29", items: ["精简技能目录说明，完整清单移至参考文档。"] },
+        { version: "3.24.0", date: "2026-12-29", items: ["新增大白话式，考前≤3天默认直讲。"] },
+        { version: "3.23.0", date: "2026-12-29", items: ["强化页数校验、缓存安全与跨对话数据目录复用。"] },
+        { version: "3.22.0", date: "2026-12-26", items: ["支持 GitHub Releases zip 更新方式，并保留 npx 安装。"] },
       ],
     },
   ],
