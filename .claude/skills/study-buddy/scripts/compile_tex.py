@@ -19,6 +19,7 @@ import tempfile
 from pathlib import Path
 
 TIMEOUT = 300
+RERUN_PATTERN = re.compile(r"Rerun to get|Label\(s\) may have changed|Table widths have changed\.\s*Rerun LaTeX")
 
 def _install_hint():
     if sys.platform == "win32":
@@ -169,7 +170,7 @@ def build(engine, miktex, work, defs):
             errors = [{"line": None, "message": f"xelatex返回码{rc}，没有生成PDF", "context": text[-300:]}]
         if errors:
             break
-        if i >= 1 and not re.search(r"Rerun to get|Label\(s\) may have changed", text):
+        if i >= 1 and not RERUN_PATTERN.search(text):
             break
     return text, errors
 
@@ -239,6 +240,19 @@ def main():
     src = Path(args.tex).resolve()
     if not src.exists() or src.suffix.lower() != ".tex":
         emit({"status": "error", "message": f"需要一个存在的.tex文件：{src}"}, 2)
+    if args.output is not None:
+        output = Path(args.output)
+        if output.suffix.lower() != ".pdf":
+            emit({"status": "error", "message": f"输出路径必须以.pdf结尾：{output}"}, 2)
+    else:
+        output = src.with_name(src.stem + "_填空版.pdf") if args.fill else src.with_suffix(".pdf")
+    try:
+        out = output.resolve()
+        same_as_src = out == src or (out.exists() and os.path.samefile(out, src))
+    except OSError as e:
+        emit({"status": "error", "message": f"无法校验输出路径：{output}（{e}）"}, 2)
+    if same_as_src:
+        emit({"status": "error", "message": f"输出路径不能指向输入的.tex文件：{output}"}, 2)
     try:
         src_text = src.read_text(encoding="utf-8")
     except UnicodeDecodeError:
@@ -252,8 +266,6 @@ def main():
         emit({"status": "no_engine", "message": INSTALL_HINT, "tex": str(src)}, 2)
     miktex = is_miktex(engine)
 
-    out = Path(args.output).resolve() if args.output else (
-        src.with_name(src.stem + "_填空版.pdf") if args.fill else src.with_suffix(".pdf"))
     base_defs = r"\def\SBFILL{1}" if args.fill else ""
 
     work = Path(tempfile.mkdtemp(prefix="sbtex_"))  # 临时目录用ASCII路径，避开中文和空格路径的麻烦
@@ -272,7 +284,10 @@ def main():
                           message="编译失败：按errors里的行号改tex，改完重新编译")
         else:
             pages = page_count(text)
-            result.update(pages=pages, warnings=parse_warnings(text))
+            warnings = parse_warnings(text)
+            if RERUN_PATTERN.search(text):
+                warnings.append("已达到3遍编译上限，LaTeX仍提示重跑，引用或表格列宽可能尚未稳定")
+            result.update(pages=pages, warnings=warnings)
             if args.max_pages is None or (pages is not None and pages <= args.max_pages):
                 out.parent.mkdir(parents=True, exist_ok=True)
                 try:

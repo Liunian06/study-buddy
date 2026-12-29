@@ -25,7 +25,7 @@
 6. 建知识结构：合并重复内容，识别知识点和依赖关系，按先基础后应用重排，标考点信号和权重，得到知识结构和章节划分。有课件时课件定范围、教材补解释；只有教材时按[material-processing.md](../references/material-processing.md)判断怎么切知识点。距考试1天以内时，完成本步立即执行下方精简模式分支。
 7. 请用户确认知识结构、章节划分和考点权重。沿用[有效`当前风格`](../references/data-layout.md#数据目录根部的文件)。未选时，考前≤3天临时用教科书式，其余进入[设计学习风格](design-learning-style.md)。
 8. 按[讲义模板](../assets/templates/chapter.template.md)写入`讲义/第NN章_<知识点名>.md`，一节一个知识点。“讲解”用第7步确定的风格，“查阅”按模板填写。选中的样张与首节知识点相同时，复用为首节“讲解”。资料多时分批写并报告进度。
-9. 建目录。套用[index.template.md](../assets/templates/index.template.md)生成`讲义目录.md`，学习进度初始全部为“未学”，并把资料缺失和未转写的位置写进去。
+9. 建目录。套用[index.template.md](../assets/templates/index.template.md)生成或更新`讲义目录.md`。仅首次建目录或新增知识点行时将相应进度初始化为“未学”，补充资料时保留已有知识点的学习进度。记录资料缺失和未转写的位置。
 
 ## 产出
 

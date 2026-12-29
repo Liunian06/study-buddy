@@ -2026,7 +2026,7 @@ def dry_run(files, types, course_dir, engine, vlm, fitz, sel, warnings):
     print(json.dumps(out, ensure_ascii=False, indent=2))
 
 
-def main():
+def parse_args():
     ap = argparse.ArgumentParser(description="课件、资料转Markdown草稿（OXR、Paddle或MinerU，加VLM）")
     ap.add_argument("files", nargs="*", help="一个或多个文件，按传入顺序编号；--init-config时不需要")
     ap.add_argument("--course-dir", help="课程文件夹，如study-buddy-data/0101_微观经济学；--init-config时不需要")
@@ -2040,7 +2040,10 @@ def main():
     ap.add_argument("--keep-temp", action="store_true", help="保留临时PDF和切块")
     ap.add_argument("--dry-run", action="store_true",
                     help="只预估不处理：输出每份资料的页数、引擎和OCR耗时范围；不联网、不改manifest、不生成config.json")
-    args = ap.parse_args()
+    return ap.parse_args()
+
+
+def main(args):
     sel = parse_pages(args.pages) if args.pages is not None else None
     data_dir_override = args.data_dir if args.data_dir is not None else os.environ.get("STUDY_BUDDY_DATA_DIR") or None
 
@@ -2213,12 +2216,13 @@ if __name__ == "__main__":
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
         sys.stderr.reconfigure(encoding="utf-8")
+    args = parse_args()
     try:
-        main()
+        main(args)
     except SystemExit as e:
         code = e.code
     # 部分失败（退出码1）也提示：重跑前更新可能正好修掉问题
-    if code in (0, 1):
+    if code in (0, 1) and not (args.dry_run or args.init_config):
         try:
             sys.path.insert(0, str(Path(__file__).resolve().parent))
             from check_update import notify_if_update

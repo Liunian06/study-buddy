@@ -1,7 +1,7 @@
 ---
 name: study-buddy
 description: 面向同时修多门课的大学生，默认保过，可按课程设目标分冲高分。整理课件成讲义、规划每周、逐节带学、考前速通，完整交付个人作业及用户负责的小组作业，包括presentation、课程论文、case study和task。用户说“这门课怎么及格”“这门课想冲90”“老师发了一堆课件”“带我学下一节”“后天考试”“下周要做pre”“要交一篇论文”“这个case study怎么写”或“更新study-buddy”时使用。不用于深入研究、考中代答、选课咨询或职业规划。
-version: 3.26.1
+version: 3.26.2
 ---
 
 # 学习搭子（study-buddy）
@@ -88,7 +88,7 @@ study-buddy-data/
   - 检查时机：每次对话第一次用到本skill时，先运行一次`python scripts/check_update.py`（结果缓存24小时，查不到就静默，不拖慢）；两个脚本结束时的`[更新提示]`也按同样规则处理
   - 确认与提醒：收到更新提示时（不论同一主版本还是主版本升级）不自动更新，先用提示里附的“更新内容”几句话告诉用户这次升级改了什么（主版本升级额外提醒可能有不兼容的变更），并告知目标版本及发行包下载链接，经用户确认后再执行。脚本运行中途或正在写某份交付物时，等这一步完成再问用户
   - 更新步骤（免npx，走GitHub Releases）：收到用户确认或用户直接说“更新study-buddy”时（后者同样先查新版本并确认更新内容），按以下步骤执行：
-    1. 定位当前skill的**真实安装目录**：优先采用`check_update.py`提示里的`当前安装目录`；没有提示时检查`<工作目录>/.claude/skills/study-buddy/`、`<工作目录>/.agents/skills/study-buddy/`或全局skills目录，并解析软链接到真实物理目录（若同一位置存在两份独立副本则同步更新）；
+    1. 合并`check_update.py`提示里的`当前安装目录`（如有）与当前安装范围内的候选目录（工作区内的`.claude/skills/study-buddy/`、`.agents/skills/study-buddy/`及其他宿主项目目录，或全局skills目录），解析软链接并按真实物理路径去重，同步更新所有独立副本。
     2. 从`https://github.com/Liunian06/study-buddy/releases/download/v<版本号>/study-buddy-v<版本号>.zip`（无版本号时先通过`https://api.github.com/repos/Liunian06/study-buddy/releases/latest`获取最新Release）下载到临时目录解压，校验解压结果包含`study-buddy/SKILL.md`后，再替换真实安装目录中的文件（若原路径是软链接，只更新其指向的真实目录，不删断软链接本身；绝不触碰`study-buddy-data/`、`学习风格/`与`config.json`）；完成后清理临时下载与解压文件；
     3. 更新完重新读一遍本`SKILL.md`再继续，因为路由和规则可能变了
   - 更新后告诉用户更新了什么：提示里附了CHANGELOG的，就用它；没有附（取不到、或用户直接说“更新study-buddy”而没有提示）的，更新后读新版本`CHANGELOG.md`最前面一段。用几句话讲重点（新功能、行为变化、需要用户做的事），不整段照搬。下载或解压失败时只报错误关键一行，不重试，不影响当前任务
