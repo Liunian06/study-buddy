@@ -8,7 +8,7 @@ window.SITE_CONTENT = {
     description: "把课件整理成讲义，规划每周，按讲义带学，考前速通，作业和论文直接出成品。",
   },
   repo: "Liunian06/study-buddy",
-  version: "4.0.0",
+  version: "4.0.1",
   nav: [
     { id: "home", label: "首页", hash: "#/" },
     { id: "guide", label: "使用指南", hash: "#/guide" },

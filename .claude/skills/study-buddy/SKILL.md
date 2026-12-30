@@ -1,7 +1,7 @@
 ---
 name: study-buddy
 description: 面向同时修多门课的大学生，默认保过，可按课程设目标分冲高分。整理课件成讲义、规划每周、逐节带学、考前速通，完整交付个人作业及用户负责的小组作业，包括presentation、课程论文、case study和task。用户说“这门课怎么及格”“这门课想冲90”“今天/这周做什么”“记个待办/todo”“加课表/调课”“老师发了一堆课件”“带我学下一节”“后天考试”“下周要做pre”“要交一篇论文”“这个case study怎么写”或“更新study-buddy”时使用。不用于深入研究、考中代答、选课咨询或职业规划。
-version: 4.0.0
+version: 4.0.1
 ---
 
 # 学习搭子（study-buddy）
@@ -43,13 +43,13 @@ study-buddy-data/
 | 工作流 | 触发条件 | 产出 | 文件 |
 |---|---|---|---|
 | 首次使用 | “帮我初始化”“第一次用”“怎么开始”，或数据目录缺少`config.json` | 环境检查结果、`config.json`、`TODO.md`和`学习档案.md`，确认空目录为长期工作目录时还有`CLAUDE.md`和`AGENTS.md`；无原任务时建第一门课 | [first-time-setup.md](workflows/first-time-setup.md) |
-| 资料整理 | 老师发了一堆课件、参考资料、往年题，或直接丢来一本教材，要整理 | 常规产出讲义和目录，考前1天以内产出OCR材料及知识结构、考点和来源索引 | [organize-materials.md](workflows/organize-materials.md) |
+| 资料整理 | 老师发了一堆课件、参考资料、往年题，或直接丢来一本教材，要整理 | 常规产出讲义和目录；[精简模式](references/material-processing.md#精简模式)产出索引和草稿 | [organize-materials.md](workflows/organize-materials.md) |
 | 学期规划 | “这学期怎么安排”“今天/这周做什么”“记个待办/todo”“加课表/调课”“这门课怎么才能及格”“这门课想冲90” | 各课`课程信息.md`里的目标和路径，`TODO.md`里的近期待办和每周准备清单，可选`课表/` | [plan-semester.md](workflows/plan-semester.md) |
 | 设计学习风格 | 长期换讲法，或资料整理确认结构后缺少有效`当前风格`且未触发考前分支 | `学习偏好.md`、自定义风格文件和选中的样张（如有） | [design-learning-style.md](workflows/design-learning-style.md) |
 | 跟课学习 | “带我学下一节”“讲讲第三节” | 讲解、小测批改、错题本 | [study-with-notes.md](workflows/study-with-notes.md) |
-| 期末速通 | “后天考试”“考前怎么复习” | `考试复习/<考试名>/`下的速通计划、模拟卷批改、考前速记清单 | [cram-for-exam.md](workflows/cram-for-exam.md) |
-| 阶段复习 | “期中怎么复习”“期末复习怎么搞”“下周有个小测”“还有几周考试，先把范围确定下来” | `考试复习/<考试名>/`下的考试范围、复习计划、模拟卷三件套，更新后的`学习档案.md` | [exam-review.md](workflows/exam-review.md) |
-| 出卷检测 | “做一份检测卷”“出套题考考我”“来份模拟卷”（没说清要哪种卷） | 读考试时间和学习进度后推荐检验卷或完整卷（完整卷按用途分摸底/查遗忘/模拟），确认后出对应三件套并回写复习计划 | [make-exam-paper.md](workflows/make-exam-paper.md) |
+| 期末速通 | 剩余≤72小时，用户明确要求整轮冲刺或全局复习安排 | `考试复习/<考试名>/`下的速通计划、考前速记清单及按计划安排的模拟与批改 | [cram-for-exam.md](workflows/cram-for-exam.md) |
+| 阶段复习 | “期中怎么复习”“期末复习怎么搞”“下周有个小测”“还有几周考试，先把范围确定下来” | `考试复习/<考试名>/`下的考试范围、复习计划和试卷文件，更新后的`学习档案.md` | [exam-review.md](workflows/exam-review.md) |
+| 出卷检测 | “做一份检测卷”“出套题考考我”“来份卷子”（没说清要哪种卷） | 读考试时间和学习进度后推荐检验卷或完整卷（完整卷按用途分摸底/查遗忘/模拟），确认后出卷并回写复习计划 | [make-exam-paper.md](workflows/make-exam-paper.md) |
 | 考试提纲 | “开卷考试帮我整理提纲”“帮我做小抄”“闭卷怎么背”“整理一份能打印的复习资料” | `考试复习/<考试名>/考试提纲/`下的tex源文件和PDF：教材对照提纲（全开卷默认优先）、开卷提纲、小抄、教材查阅指南、闭卷背诵稿加填空版；并回写同次考试的复习计划（没有先按模板建最小版） | [make-exam-notes.md](workflows/make-exam-notes.md) |
 | Presentation | “下周要做pre”“小组pre我负责第三部分” | pre底稿和pptx | [prepare-presentation.md](workflows/prepare-presentation.md) |
 | 课程论文 | “要交一篇3000字的论文” | 完整论文和提交文件 | [write-course-paper.md](workflows/write-course-paper.md) |
@@ -57,15 +57,19 @@ study-buddy-data/
 
 选择规则：
 
+- 用户明确请求的交付物优先于本skill的默认建议。
+
 - 命中旧版结构指纹或用户明确要求迁移时，按[references/migration.md](references/migration.md)处理。
 - 命中首次使用条件时，先进入[首次使用](workflows/first-time-setup.md)。有原任务时，先确定目标工作流和返回位置，一并传入。
-- 带学或速通缺材料时先走资料整理，考前≤1天走精简模式，完成后返回原任务。作业可先做，并告知课程依据缺口。
+- 带学或速通缺材料时先走资料整理，按[精简模式](references/material-processing.md#精简模式)使用索引和草稿，完成后返回原任务。作业可先做，并告知课程依据缺口。
 - 速通和阶段复习可调用[跟课学习](workflows/study-with-notes.md)补学，用新题检验后返回原步骤。
+- 阶段复习和出卷检测出卷时必存`模拟卷.md`，按需生成`答题卡.md`，批改后才生成`批改记录.md`。
+- 高分课模拟排程见[期末速通细则](references/exam-cramming.md#高分课的做法)，批改与估分见[分数策略](references/score-strategy.md#模拟批改与估分)。
 - 长期换讲法走设计学习风格，临时换讲法按[跟课第3步](workflows/study-with-notes.md#step-3)。
-- 可打印资料走考试提纲，按用户提供的考试规则制作，闭卷做背诵稿。整体复习考前≤3天走期末速通，超过3天走阶段复习。
-- 用户模糊地要“做一份检测卷”“出套题考考我”“来份模拟卷”等：进[make-exam-paper.md](workflows/make-exam-paper.md)，先读`课程信息.md`的考试时间和`复习计划.md`的学习进度（没有就按模板建一份最小版再读，同时参考`讲义目录.md`和`错题本.md`），推荐检验卷或完整卷（完整卷按用途分摸底、查遗忘、模拟）并说明理由，用户确认后再出，不要直接默认出检验卷；用户明确指定了卷型则按要求出
+- 可打印资料走考试提纲，按用户提供的考试规则制作，闭卷做背诵稿。用户明确要求整轮冲刺或全局复习安排时，剩余≤72小时走[期末速通](workflows/cram-for-exam.md)，剩余>72小时走阶段复习。剩余≤24小时的摸底安排见[期末速通细则](references/exam-cramming.md#摸底)。
+- 用户模糊地要“做一份检测卷”“出套题考考我”“来份卷子”等：进[make-exam-paper.md](workflows/make-exam-paper.md)，先读`课程信息.md`的考试时间和`复习计划.md`的学习进度（没有就按模板建一份最小版再读，同时参考`讲义目录.md`和`错题本.md`），推荐检验卷或完整卷（完整卷按用途分摸底、查遗忘、模拟）并说明理由，用户确认后再出，不要直接默认出检验卷；用户明确指定了卷型则按要求出
 - 每次考试第一次做复习动作（阶段复习、期末速通、出卷检测、考试提纲）且`考试复习/<考试名>/`下还没有`<课程名>_<考试名>_复习计划.md`时，先按[review-plan.template.md](assets/templates/review-plan.template.md)建一份最小版；之后每次出卷、批改、补学、自测、提纲都增量回写这份文件，它是每次考试唯一的复习进度文档
-- 距考试3天以内、只想要一份卷子的，同样走[make-exam-paper.md](workflows/make-exam-paper.md)的推荐；要整轮冲刺计划再进期末速通
+- 剩余≤72小时且只要单份模拟卷时，走[出卷检测](workflows/make-exam-paper.md)交付并按需批改。
 - 作业是pre走Presentation，是论文走课程论文，其余（case study、task、报告、习题）走完成作业
 - 用户只说“这门课怎么办”“我快挂了”这类笼统的话：进学期规划
 
@@ -107,7 +111,7 @@ study-buddy-data/
 - “这学期5门课，我怎么才能都过” → 学期规划
 - “这门课想冲90” → 学期规划
 - “带我学下一节” → 跟课学习
-- “后天考微观，还没看过” → 期末速通（距考试1天以内时资料整理走精简模式，直接读取OCR材料生成复习内容）
+- “后天考微观，帮我安排一轮冲刺” → 期末速通（按[精简模式](references/material-processing.md#精简模式)使用索引和草稿）
 - “下周三小组pre，我负责市场分析那段” → Presentation（小组模式，只做用户负责的部分）
 - “老师要一篇3000字的论文，题目自拟” → 课程论文
 - “这个case study是星巴克定价，两千字，帮我写完” → 完成作业

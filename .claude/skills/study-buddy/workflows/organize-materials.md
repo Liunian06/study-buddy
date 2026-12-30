@@ -4,12 +4,12 @@
 
 ## 适用条件
 
-- 进入：用户给出一个资料目录或一批文件，要整理成讲义；或某门课补充了新资料
-- 不进入：用户要的是作业成品，改去[complete-assignment.md](complete-assignment.md)；资料已整理好、要开始学，改去[study-with-notes.md](study-with-notes.md)
+- 进入：用户给出资料要整理、某门课补充了新资料、已有可用`草稿/`但缺`讲义目录.md`，或用户要求补齐整门课讲义
+- 不进入：用户要的是作业成品，改去[complete-assignment.md](complete-assignment.md)；已有可用草稿和目录、要开始学，改去[study-with-notes.md](study-with-notes.md)
 
 ## 输入
 
-- 资料所在目录或文件，以及课程名；缺少时问用户
+- 课程名、资料所在目录或文件；复用已有`草稿/`时只需定位课程，缺少必要信息时问用户
 - 当前学期号：读`study-buddy-data/TODO.md`顶部的`当前学期：{{学期名}}（{{两位数}}）`；无`TODO.md`但有旧`学期规划.md`时，原地读取旧学期号；仍缺学期号时再问用户，见[data-layout.md](../references/data-layout.md)
 - 首次使用时，先走[first-time-setup.md](first-time-setup.md)生成`config.json`并请用户填好key；不填也能继续，只是图片不会被转写，见[setup.md](../references/setup.md)
 
@@ -22,14 +22,14 @@
    - 要点出来的情况：出现失败页或图片下载失败；某份资料结束；进度停在“仍在处理”很久（Paddle单块最长等30分钟，超过才算超时）。进度没变化不等于卡住，不要因此中断脚本。预计剩余按已完成的块外推，第一块完成前给不出
 4. 处理结果：退出码0直接继续；退出码1时把失败的资料和页码告诉用户，让用户决定是否重新运行（CLI只重试失败的部分）；退出码2时按[setup.md](../references/setup.md)排查环境。摘要里有“未转写”的图时，说明数量，并提示填好`config.json`后重新运行即可补转写
 5. 读草稿：按[material-processing.md](../references/material-processing.md)读`草稿/`，不打开图片；教材按该文件“教材”一节的方法定位小节，不整本通读
-6. 建知识结构：合并重复内容，识别知识点和依赖关系，按先基础后应用重排，标考点信号和权重，得到知识结构和章节划分。有课件时课件定范围、教材补解释；只有教材时按[material-processing.md](../references/material-processing.md)判断怎么切知识点。距考试1天以内时，完成本步立即执行下方精简模式分支。
+6. 建知识结构：合并重复内容，识别知识点和依赖关系，按先基础后应用重排，标考点信号和权重，得到知识结构和章节划分。有课件时课件定范围、教材补解释；只有教材时按[material-processing.md](../references/material-processing.md)判断怎么切知识点。
 7. 请用户确认知识结构、章节划分和考点权重。沿用[有效`当前风格`](../references/data-layout.md#数据目录根部的文件)。未选时，考前≤3天临时用教科书式，其余进入[设计学习风格](design-learning-style.md)。
 8. 按[讲义模板](../assets/templates/chapter.template.md)写入`讲义/第NN章_<知识点名>.md`，一节一个知识点。“讲解”用第7步确定的风格，“查阅”按模板填写。选中的样张与首节知识点相同时，复用为首节“讲解”。资料多时分批写并报告进度。
 9. 建目录。套用[index.template.md](../assets/templates/index.template.md)生成或更新`讲义目录.md`。仅首次建目录或新增知识点行时将相应进度初始化为“未学”，补充资料时保留已有知识点的学习进度。记录资料缺失和未转写的位置。
 
 ## 产出
 
-- 常规整理产出`讲义/`下的讲义和`讲义目录.md`。考前1天以内的精简模式产出带知识结构、考点清单和素材来源的`讲义目录.md`，供agent直接读取材料生成复习内容。
+- 常规整理产出`讲义/`下的讲义和`讲义目录.md`。精简模式只建带知识结构、考点清单和素材来源的`讲义目录.md`，供agent直接读取材料生成复习内容。
 - 完成风格选择并保存后，产出`学习偏好.md`和用户自己设计的`学习风格/`（如有），见[design-learning-style.md](design-learning-style.md)
 - `课程资料/`里整理后的资料副本
 - `manifest.json`、`媒体/`、`草稿/`是中间文件，只给模型用
@@ -38,7 +38,9 @@
 ## 分支
 
 - 补充资料时沿用第2步的待处理清单。已有讲义重编号按[数据布局](../references/data-layout.md)执行。
-- 考前≤1天做到第6步，按[精简模式](../references/material-processing.md#精简模式)生成`讲义目录.md`，跳过第7–9步。返回调用流程或直接交付索引。
+- 用户主动要求补齐讲义时，优先补写，不走自动精简模式（考前≤1天也补写）；已有可用`草稿/`时从第5步继续。
+- 仅缺`讲义目录.md`时，可直接从已有`草稿/`补索引。
+- 符合[精简模式](../references/material-processing.md#精简模式)时，完成第6步后直接建索引，返回调用流程或进入复习、带学。
 
 ## 后续（可选）
 
