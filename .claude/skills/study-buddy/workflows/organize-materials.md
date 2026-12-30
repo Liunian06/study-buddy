@@ -10,14 +10,14 @@
 ## 输入
 
 - 资料所在目录或文件，以及课程名；缺少时问用户
-- 当前学期号：读`study-buddy-data/学期规划.md`，没有就问用户，见[data-layout.md](../references/data-layout.md)
+- 当前学期号：读`study-buddy-data/TODO.md`顶部的`当前学期：{{学期名}}（{{两位数}}）`；无`TODO.md`但有旧`学期规划.md`时，原地读取旧学期号；仍缺学期号时再问用户，见[data-layout.md](../references/data-layout.md)
 - 首次使用时，先走[first-time-setup.md](first-time-setup.md)生成`config.json`并请用户填好key；不填也能继续，只是图片不会被转写，见[setup.md](../references/setup.md)
 
 ## 步骤
 
-1. 建课：读`学期规划.md`和已有课程文件夹，课程已存在就进入原文件夹，是新课就按[data-layout.md](../references/data-layout.md)取下一个课程序号，建课程文件夹，并在`学期规划.md`的课程清单登记（模板见[semester.template.md](../assets/templates/semester.template.md)）。同时在课程文件夹里建好`原始资料/`和`课程资料/`两个目录，并按[course-info.template.md](../assets/templates/course-info.template.md)建一份空的`课程信息.md`（填课程名、学期号和目标，其余写“未填”；评分构成规则见`SKILL.md`）。目标在建课时问一次：这门课保过还是冲高分，冲的话目标多少分；用户没想好就写“保过”，不追问，学期中随时可以改，见[score-strategy.md](../references/score-strategy.md)。用户给的资料不在`原始资料/`里时，先复制进去（不移动用户的原文件）；用户说已经放进去了，就直接读`原始资料/`
-2. 确认点：先按[material-processing.md](../references/material-processing.md)列出`原始资料/`里的候选文件，标注每份的类型（课件/参考资料、教材、往年题、作业要求），给出每份在`课程资料/`里的新文件名（`<类型>_<名称>.<扩展名>`，见[data-layout.md](../references/data-layout.md)）和建议顺序。已在`课程资料/`里有副本的跳过。再对这批文件跑一次`ocr_cli.py --dry-run`（参数见[setup.md](../references/setup.md)），拿到每份的页数、将用的引擎和OCR耗时范围，连同上面的清单一起给用户。默认全部处理，用户只需确认类型、新文件名和顺序，想排除或调序再说；排除常见于同一份资料的重复版本（如pptx和导出的pdf）。耗时只含OCR，图片转写另算，要照实说明。引擎不是Paddle（没填Paddle key，从链上下一档开始）时，先把这一点告诉用户；用到OXR免费接口时同一时间只处理一个任务、约5秒一页；退到MinerU免登录轻量接口时，每块最多20页、只有块级页码，也没有表格公式识别，出处只能标到页码范围，要照实说明，再给耗时。用户确认之前，不运行正式处理。`--dry-run`本身不联网
-3. 调用CLI：先把确认好的文件从`原始资料/`复制到`课程资料/`并改成新文件名，原件不动；再把`课程资料/`里的副本按顺序交给[ocr_cli.py](../scripts/ocr_cli.py)，参数见[setup.md](../references/setup.md)。CLI完成转PDF、切分、解析、下载图片、图片转写、合并和校验，agent最后读stdout的JSON摘要。资料多或页数多时放到后台运行，并按下面的要求主动转告进度
+1. 建课：按[data-layout.md](../references/data-layout.md)定位或新建课程并初始化`课程信息.md`，按[score-strategy.md](../references/score-strategy.md)确认新课目标。资料不在选定课程的`原始资料/`时先复制进去，原件不动
+2. 确认点：先按[material-processing.md](../references/material-processing.md)列出`原始资料/`里的候选文件，标注每份的类型（课件/参考资料、教材、往年题、作业要求），给出每份在`课程资料/`里的新文件名（`<类型>_<名称>.<扩展名>`，见[data-layout.md](../references/data-layout.md)）和建议顺序。按实际处理状态筛出待处理资料，只分“没跑过”和“没跑完”。用`ocr_cli.py --dry-run`（见[setup.md](../references/setup.md)）估算第3步所用文件的处理耗时（尚未复制时用原件）。清单附页数、引擎和OCR耗时范围，请用户确认要处理哪些文件及类型、文件名和顺序；排除常见于同一份资料的重复版本（如pptx和导出的pdf）。耗时只含OCR，图片转写另算，要照实说明。引擎不是Paddle（没填Paddle key，从链上下一档开始）时，先把这一点告诉用户；用到OXR免费接口时同一时间只处理一个任务、约5秒一页；退到MinerU免登录轻量接口时，每块最多20页、只有块级页码，也没有表格公式识别，出处只能标到页码范围，要照实说明，再给耗时。用户确认之前，不运行正式处理。`--dry-run`本身不联网
+3. 调用CLI：已有`课程资料/`副本（包括补资料时）就沿用原名和路径；没有副本的确认后从原件复制并改名，原件不动。补资料时复用已成功生成的草稿，只补待处理部分；后续更新讲义时仍按[data-layout.md](../references/data-layout.md)用更新后的内容覆盖旧讲义材料。将待处理副本按顺序交给[ocr_cli.py](../scripts/ocr_cli.py)，参数见[setup.md](../references/setup.md)。CLI完成转PDF、切分、解析、下载图片、图片转写、合并和校验，agent最后读stdout的JSON摘要。资料多或页数多时放到后台运行，并按下面的要求主动转告进度
    - 转告进度：后台运行期间不要沉默地等。启动后马上告诉用户已开始、预计多久（用`--dry-run`的估算）；之后每隔几分钟读一次后台任务输出（stderr日志）末尾几行里的`[进度]`行，用一两句话转告，如“资料001已处理200/443页，已用6分钟，预计剩余约7分钟”。只读末尾几行，不整份读
    - 要点出来的情况：出现失败页或图片下载失败；某份资料结束；进度停在“仍在处理”很久（Paddle单块最长等30分钟，超过才算超时）。进度没变化不等于卡住，不要因此中断脚本。预计剩余按已完成的块外推，第一块完成前给不出
 4. 处理结果：退出码0直接继续；退出码1时把失败的资料和页码告诉用户，让用户决定是否重新运行（CLI只重试失败的部分）；退出码2时按[setup.md](../references/setup.md)排查环境。摘要里有“未转写”的图时，说明数量，并提示填好`config.json`后重新运行即可补转写
@@ -33,11 +33,11 @@
 - 完成风格选择并保存后，产出`学习偏好.md`和用户自己设计的`学习风格/`（如有），见[design-learning-style.md](design-learning-style.md)
 - `课程资料/`里整理后的资料副本
 - `manifest.json`、`媒体/`、`草稿/`是中间文件，只给模型用
-- `学期规划.md`的课程清单里登记了这门课（信息状态写“未填”），课程文件夹里有空的`课程信息.md`
+- 新课文件夹及其中的初始`课程信息.md`
 
 ## 分支
 
-- 补充资料时只处理新文件。已有讲义重编号按[数据布局](../references/data-layout.md)执行。
+- 补充资料时沿用第2步的待处理清单。已有讲义重编号按[数据布局](../references/data-layout.md)执行。
 - 考前≤1天做到第6步，按[精简模式](../references/material-processing.md#精简模式)生成`讲义目录.md`，跳过第7–9步。返回调用流程或直接交付索引。
 
 ## 后续（可选）

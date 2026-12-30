@@ -1,6 +1,6 @@
 # 首次使用
 
-第一次用本skill时，按顺序完成环境检查、数据目录和配置文件创建、学期总览建立，然后进入第一门课的资料整理。已经做过的步骤跳过，不重复做，更不覆盖用户已有的文件。
+已完成的步骤跳过。
 
 ## 适用条件
 
@@ -11,6 +11,7 @@
 
 - 工作目录（当前目录）
 - 当前学期，如“大三上”，没有就问用户，学期号见[data-layout.md](../references/data-layout.md)
+- 原任务（如有）：根路由传入的目标工作流和返回位置
 
 ## 步骤
 
@@ -22,23 +23,20 @@
    - 不改系统执行策略。用户选择不装的，如实告诉用户哪几步用不了（`capabilities`里为假的项），其余照常
    - 各平台的安装命令和常见问题见[setup.md](../references/setup.md)的“安装”一节
 3. 运行`python scripts/ocr_cli.py --init-config`，在选定的数据目录生成`config.json`，已有配置保留。把路径交给用户，请用户按[配置说明](../references/setup.md#configjson)自行填写OCR和VLM配置。助手不询问、读取或复述key。
-4. 在命令返回的`data_dir`中，按[学期模板](../assets/templates/semester.template.md)创建`学期规划.md`，填学期名、学期号和日期，表格留空。按[档案模板](../assets/templates/study-profile.template.md)创建空的`学习档案.md`。已有文件保留。
-5. 建项目规则文件（只有第1步记下的是空目录才做）：先请用户确认当前目录是否为长期使用的工作目录；确认后，把[project-rules.template.md](../assets/templates/project-rules.template.md)的内容原样写成工作目录下的`CLAUDE.md`和`AGENTS.md`。已经存在同名文件的不覆盖、不追加，告诉用户可以自己把这段规则加进去；用户说这是临时目录、或想换别的目录时，不在这里建，也不往用户已有的文件夹里放文件
-6. 建第一门课：问用户第一门课的名字，进入[organize-materials.md](organize-materials.md)的第1步建课，之后按那个工作流继续
+4. 在命令返回的`data_dir`中，若已有旧`学期规划.md`但无`TODO.md`，先按[migration.md](../references/migration.md)询问是否迁移，不先创建空`TODO.md`；未确认迁移时保留旧结构。其他情况下，仅在缺少`TODO.md`时按[todo.template.md](../assets/templates/todo.template.md)创建并填写当前学期名、两位数学期号和日期。缺少`学习档案.md`时按[档案模板](../assets/templates/study-profile.template.md)创建。
+5. 建项目规则文件（仅限第1步记录为空且用户确认为长期工作目录）：按[项目规则模板](../assets/templates/project-rules.template.md)仅生成缺失文件（`CLAUDE.md`、`AGENTS.md`）。
+
+完成第1–5步后，有原任务就跳过第6步，返回目标工作流的指定位置继续。没有原任务、用户只想先装环境时，到此结束；否则进入第6步。已有首课信息但暂未给资料时，建好课目录即可结束。
+
+6. 建第一门课：缺课名时先问用户，按[organize-materials.md](organize-materials.md)的第1步建课，有资料再继续整理。
 
 ## 产出
 
-- 数据目录下的`config.json`（用户填写key）、`学期规划.md`（空总览）和`学习档案.md`（初始为空）
-- 空目录下初始化时，工作目录下的`CLAUDE.md`和`AGENTS.md`（项目规则）
-- 第一门课的文件夹，含`原始资料/`、`课程资料/`和空的`课程信息.md`
+- 数据目录下的`config.json`（用户填写key）、`TODO.md`（待办和每周准备清单初始为空）和`学习档案.md`（初始为空）
+- 用户确认空目录为长期工作目录后，工作目录下的`CLAUDE.md`和`AGENTS.md`（项目规则）
+- 建课后生成第一门课的文件夹，含`原始资料/`、`课程资料/`和空的`课程信息.md`
 
 ## 分支
 
-- 用户只想先装环境或还没有课程资料：做到第4步，告诉用户资料放在哪个目录、下次直接说“整理这门课的资料”即可
 - `config.json`已存在：不动，只提醒用户确认key已填好
 - 用户暂时不想配置VLM：可以继续，告诉用户图片不会被转写，填好后重新运行`ocr_cli.py`即可补转写
-
-## 后续
-
-- 用户给了评分构成和截止时间：进入[plan-semester.md](plan-semester.md)
-- 用户给了第一批资料：进入[organize-materials.md](organize-materials.md)

@@ -22,6 +22,7 @@ study-buddy/
 │   ├── qa.md                          # 疑难问题处理
 │   ├── setup.md                       # 各平台Python依赖、Office/WPS COM与LibreOffice检查、OCR接口检查、config.json填法、ocr_cli.py参数与退出码
 │   ├── data-layout.md                 # 数据目录、课程与章节编号、命名与覆写规则
+│   ├── migration.md                   # 旧版结构指纹、兼容读取与迁移
 │   ├── skill-structure.md             # Skill完整文件清单
 │   ├── score-strategy.md              # 保过/高分目标、差距计算、考核性价比与方案
 │   ├── material-processing.md         # 范围确认、草稿与图片转写读法、知识重排、考点信号、讲义写法
@@ -44,7 +45,8 @@ study-buddy/
 │   └── deliverables.md                # 提交语言与翻译、Agent制图、底稿与提交文件的关系、格式转换
 ├── assets/
 │   ├── templates/
-│   │   ├── semester.template.md       # 学期规划.md（跨课总览）
+│   │   ├── todo.template.md           # TODO.md（学期锚点、近期待办、每周准备清单）
+│   │   ├── schedule.template.md       # 学期课表（可选）
 │   │   ├── course-info.template.md    # 课程信息.md（单课考核信息）
 │   │   ├── index.template.md          # 讲义目录.md
 │   │   ├── chapter.template.md        # 一节讲义（讲解与查阅）
@@ -75,7 +77,7 @@ study-buddy/
 │   │   ├── submission-check.template.md # 提交前自查清单
 │   │   └── config.template.json      # config.json（OCR引擎如OXR、Paddle，以及VLM接口配置）
 │   ├── examples/
-│   │   ├── semester_example.md        # 4门课的学期规划.md示例
+│   │   ├── todo_example.md            # TODO.md示例
 │   │   ├── course-info_example.md     # 一门课的课程信息.md示例
 │   │   ├── exams/                     # 同一门课的5份TeX提纲示例
 │   │   │   ├── open_textbook_example.tex # 教材对照提纲

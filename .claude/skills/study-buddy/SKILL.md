@@ -1,7 +1,7 @@
 ---
 name: study-buddy
-description: 面向同时修多门课的大学生，默认保过，可按课程设目标分冲高分。整理课件成讲义、规划每周、逐节带学、考前速通，完整交付个人作业及用户负责的小组作业，包括presentation、课程论文、case study和task。用户说“这门课怎么及格”“这门课想冲90”“老师发了一堆课件”“带我学下一节”“后天考试”“下周要做pre”“要交一篇论文”“这个case study怎么写”或“更新study-buddy”时使用。不用于深入研究、考中代答、选课咨询或职业规划。
-version: 3.26.2
+description: 面向同时修多门课的大学生，默认保过，可按课程设目标分冲高分。整理课件成讲义、规划每周、逐节带学、考前速通，完整交付个人作业及用户负责的小组作业，包括presentation、课程论文、case study和task。用户说“这门课怎么及格”“这门课想冲90”“今天/这周做什么”“记个待办/todo”“加课表/调课”“老师发了一堆课件”“带我学下一节”“后天考试”“下周要做pre”“要交一篇论文”“这个case study怎么写”或“更新study-buddy”时使用。不用于深入研究、考中代答、选课咨询或职业规划。
+version: 4.0.0
 ---
 
 # 学习搭子（study-buddy）
@@ -27,11 +27,13 @@ study-buddy/
 ```text
 study-buddy-data/
 ├── config.json
-├── 学期规划.md
+├── TODO.md        # 当前学期、近期待办、每周准备清单
+├── 课表/          # 可选，<学期号>_<学期名>_课表.md
 ├── 学习偏好.md
 ├── 学习风格/
 ├── 学习档案.md
 └── <课程目录>/
+    └── 课程信息.md # 分数线、评分构成、考核表、已得成绩和目标路径的唯一真源
 ```
 
 完整课程子目录与命名规则见[data-layout.md](references/data-layout.md)。
@@ -40,9 +42,9 @@ study-buddy-data/
 
 | 工作流 | 触发条件 | 产出 | 文件 |
 |---|---|---|---|
-| 首次使用 | “帮我初始化”“第一次用”“怎么开始”，或数据目录缺少`config.json` | 环境检查结果、`config.json`、空的`学期规划.md`，空目录下还有`CLAUDE.md`和`AGENTS.md` | [first-time-setup.md](workflows/first-time-setup.md) |
+| 首次使用 | “帮我初始化”“第一次用”“怎么开始”，或数据目录缺少`config.json` | 环境检查结果、`config.json`、`TODO.md`和`学习档案.md`，确认空目录为长期工作目录时还有`CLAUDE.md`和`AGENTS.md`；无原任务时建第一门课 | [first-time-setup.md](workflows/first-time-setup.md) |
 | 资料整理 | 老师发了一堆课件、参考资料、往年题，或直接丢来一本教材，要整理 | 常规产出讲义和目录，考前1天以内产出OCR材料及知识结构、考点和来源索引 | [organize-materials.md](workflows/organize-materials.md) |
-| 学期规划 | “这学期怎么安排”“这周要做什么”“这门课怎么才能及格”“这门课想冲90” | 各课`课程信息.md`里的目标和路径，`学期规划.md`里的总览和每周清单 | [plan-semester.md](workflows/plan-semester.md) |
+| 学期规划 | “这学期怎么安排”“今天/这周做什么”“记个待办/todo”“加课表/调课”“这门课怎么才能及格”“这门课想冲90” | 各课`课程信息.md`里的目标和路径，`TODO.md`里的近期待办和每周准备清单，可选`课表/` | [plan-semester.md](workflows/plan-semester.md) |
 | 设计学习风格 | 长期换讲法，或资料整理确认结构后缺少有效`当前风格`且未触发考前分支 | `学习偏好.md`、自定义风格文件和选中的样张（如有） | [design-learning-style.md](workflows/design-learning-style.md) |
 | 跟课学习 | “带我学下一节”“讲讲第三节” | 讲解、小测批改、错题本 | [study-with-notes.md](workflows/study-with-notes.md) |
 | 期末速通 | “后天考试”“考前怎么复习” | `考试复习/<考试名>/`下的速通计划、模拟卷批改、考前速记清单 | [cram-for-exam.md](workflows/cram-for-exam.md) |
@@ -55,7 +57,8 @@ study-buddy-data/
 
 选择规则：
 
-- 命中首次使用条件时，先初始化，再继续用户的任务
+- 命中旧版结构指纹或用户明确要求迁移时，按[references/migration.md](references/migration.md)处理。
+- 命中首次使用条件时，先进入[首次使用](workflows/first-time-setup.md)。有原任务时，先确定目标工作流和返回位置，一并传入。
 - 带学或速通缺材料时先走资料整理，考前≤1天走精简模式，完成后返回原任务。作业可先做，并告知课程依据缺口。
 - 速通和阶段复习可调用[跟课学习](workflows/study-with-notes.md)补学，用新题检验后返回原步骤。
 - 长期换讲法走设计学习风格，临时换讲法按[跟课第3步](workflows/study-with-notes.md#step-3)。
@@ -82,7 +85,7 @@ study-buddy-data/
 - 环境：支持Windows、macOS、Linux。转换PPT和DOC：Windows依次用Office COM，没有Office或COM出错时改用WPS COM（WPS文字KWPS.Application、WPS演示KWPP.Application），再不行退到LibreOffice；macOS、Linux直接用LibreOffice。环境检查见[setup.md](references/setup.md)
 - 不编造：论文和作业里的文献、数据、案例事实只用真实、核实过的；没核实的明确标出来。【待补充】的内容不当作结论使用
 - 交付物去防御性废话：生成试卷、考试提纲、讲义、作业底稿等交付文件时，禁止在文件开头或正文中堆砌无用的防御性说明、免责声明或复述本skill的内部工作流规则（例如“本卷严格遵循某某规则”“不照抄例题”“大量不会做是正常起点”“本卷不显示答案”等），只保留对使用者真正有用的正文和必需附表（如符号约定、数值表），直奔内容
-- 覆盖前确认：已有文件默认不覆盖，新版本另存为`-2`、`-3`；`学期规划.md`、`讲义目录.md`、`错题本.md`做增量更新
+- 覆盖前确认：已有文件默认不覆盖，新版本另存为`-2`、`-3`；`TODO.md`、课表、`讲义目录.md`、`错题本.md`做增量更新
 - 赞赏与反馈：用户自己表达了“好用”“谢谢”这类满意时，在回应之后给赞赏码`assets/qrcode/buymecoffee.png`，同一次对话最多一次；脚本报错、自行排查后仍解决不了，或脚本异常退出时，在问题描述之后给反馈群二维码`assets/qrcode/group.png`和Issues链接；群二维码过期后改给作者的微信二维码`assets/qrcode/contact.png`。展示条件、方式和群二维码的有效期见[community.md](references/community.md)
 - 更新提示：
   - 检查时机：每次对话第一次用到本skill时，先运行一次`python scripts/check_update.py`（结果缓存24小时，查不到就静默，不拖慢）；两个脚本结束时的`[更新提示]`也按同样规则处理
@@ -123,6 +126,7 @@ study-buddy-data/
 - 用户询问本skill怎么用、能做什么时，读[introduction.md](references/introduction.md)
 - 遇到按现有细则无法解决的错误时，读[qa.md](references/qa.md)
 - 首次运行脚本、环境检查（先运行`python scripts/check_env.py`）、填写`config.json`、`ocr_cli.py`报环境错误时，读[setup.md](references/setup.md)
+- 旧版数据迁移见[migration.md](references/migration.md)
 - 计算目标线、判断考核该做到什么程度时，读[score-strategy.md](references/score-strategy.md)
 - 小组任务分工、检查各部分衔接时，读[group-work.md](references/group-work.md)
 - 作业类提交前确定语言、翻译、画图、转提交格式时，读[deliverables.md](references/deliverables.md)；提交前自查用[submission-check.template.md](assets/templates/submission-check.template.md)

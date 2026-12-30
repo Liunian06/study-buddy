@@ -19,8 +19,10 @@
 | 讲义里图下写着“未转写”，且图是重点 | VLM未配置或调用失败 | 填好`config.json`后重新运行；不要凭图片周围的文字编造图意 |
 | 处理到一半被中断（关了窗口、断电、后台任务被取消） | 每个块解析完都会保存进度 | 重新运行同样的命令即可，只会重做中断时正在进行的那一块，已完成的块和已下载的图片不重做，见[setup.md](setup.md) |
 | 摘要里`images_broken`或`image_download.failed`不为0，图片没下载下来 | OCR引擎返回的图片链接是临时的，过期了或网络不通 | 脚本已经自动重试并对出问题的页补过OCR；仍失败时检查网络、代理、防火墙，再重新运行。`image_download.reocr_stopped`为真说明连续多页补OCR也没用，多半是网络问题，不要反复重跑，会消耗OCR额度，见[setup.md](setup.md) |
-| 课程信息和总览对不上 | 总览是汇总，单课信息可能后来改过 | 以该课的`课程信息.md`为准，重新生成`学期规划.md`里这门课的行，见[data-layout.md](data-layout.md)的“两处信息的同步” |
-| 课程文件夹编号不对 | `学期规划.md`丢失或学期号错 | 问用户当前学期，按[data-layout.md](data-layout.md)修正，已有文件夹不改名 |
+| 考核日期变了，每周任务没跟上 | 单课考核有更新 | 确认该课`课程信息.md`的日期，按[学期规划细则](semester-planning.md)调整`TODO.md`中受影响的周 |
+| 课程文件夹编号不对 | `TODO.md`缺少学期锚点或学期号错 | 问用户当前学期，按[data-layout.md](data-layout.md)修正锚点，已有课程文件夹保留 |
+| 每周任务撞上上课或调课 | 周次、时段或临时变动没对上 | 核对当前学期可选的`课表/`文件，按第1周周一推算周次，以临时变动和具体时间为准，再调整受影响的周 |
+| 更新skill后发现旧版数据结构 | 旧数据仍在原路径 | 见[迁移指南](migration.md)，确认前原地兼容读取 |
 | 摘要警告“默认引擎是paddle，但key还没填”，处理比较慢，或页码只有范围、没有表格公式 | 没填Paddle key，从优先级链的下一档开始（有oxr key用oxr商业版，再是mineru token，都没有就用OXR免费接口）；免费OXR同一时间只处理一个任务，约5秒一页；最后一档MinerU轻量接口没有分页和表格公式识别 | 申请key填进`config.json`的`paddle.api_key`，或填`oxr.api_key`、`mineru.api_key`，见[setup.md](setup.md) |
 | 摘要警告“xx失败……改用xx”，处理很慢或OXR频繁报“已有任务在进行” | 链上某一档key无效、额度用尽或排队超时，退到了下一档，资料因此上传到了另一家供应商；免费OXR同一时间只处理一个任务，约5秒一页 | 请用户自行在`config.json`核对摘要里写的那一档的key是否有效（agent不要读取`config.json`），或稍后重跑；也可以填Paddle key，见[setup.md](setup.md) |
 | 没有Office的电脑上转不了PPT | Windows上脚本会自动退到LibreOffice，两者都没有才失败；macOS、Linux直接用LibreOffice | 按`setup.md`装LibreOffice；仍不行就请用户手动另存为PDF后再交给脚本 |
