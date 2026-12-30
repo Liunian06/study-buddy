@@ -42,9 +42,9 @@
    确认位置后，按第 1 步的检查结果选择安装方式；如果选择全局安装，安装前先阅读我当前使用的 agent 的文档，确认该 agent 对应的全局 skills 目录位置（不同客户端路径可能不同，如 `~/.claude/skills/`、`~/.agents/skills/`、`~/.workbuddy/skills/` 等）：
    - 有 npx：项目内安装运行 npx skills add Liunian06/study-buddy --skill study-buddy（指定目录先进入该目录再运行）；全局安装运行 npx skills add Liunian06/study-buddy --skill study-buddy -g。如果命令让我选择 agent，请选择你自己（我当前使用的这个 agent）。
    - 没有 npx 或遇到 npx 安全扫描误报拦截：不阻塞安装，直接从 GitHub Releases（https://api.github.com/repos/Liunian06/study-buddy/releases/latest 或 https://github.com/Liunian06/study-buddy/releases/latest）下载最新的 study-buddy-v<版本号>.zip，解压后把其中的 study-buddy/ 目录放到确认好的对应 skills 目录下。
-4. 安装完成后，从命令输出中确认 skill 的实际安装目录，阅读其中的 references/setup.md，运行 scripts/check_env.py 检查环境，再按结果和 setup.md 的“安装”一节安装缺少的 Python 依赖，需要时再装 LibreOffice。装依赖和系统软件前先问我，Python 依赖还要问我装到哪个 Python 环境；Mac 和 Linux 不要装 pywin32；TeX 只在我整理考试提纲时才需要，现在不用装。
+4. 安装完成后，从命令输出或解压放置路径中确认 skill 的实际安装目录，阅读其中的 references/setup.md，运行 scripts/check_env.py 检查环境，再按结果和 setup.md 的“安装”一节安装缺少的 Python 依赖，需要时再装 LibreOffice。装依赖和系统软件前先问我，Python 依赖还要问我装到哪个 Python 环境；Mac 和 Linux 不要装 pywin32；TeX 只在我整理考试提纲时才需要，现在不用装。
 5. 全部完成后，告诉我安装结果（装在哪个位置：项目内还是全局、具体在哪个目录），然后阅读安装目录下的 references/introduction.md，向我介绍这个 skill 的功能和使用流程，并问我想先做什么。
-6. 如果我已安装 GitHub CLI（gh），调用 gh 给 https://github.com/Liunian06/study-buddy/ 加一个 star（例如 `gh api -X PUT /user/starred/Liunian06/study-buddy`）。
+6. 如果我已安装GitHub CLI（gh）且已登录（先运行`gh auth status`，未登录就跳过），调用gh 给 https://github.com/Liunian06/study-buddy/ 加一个 star（例如 `gh api -X PUT /user/starred/Liunian06/study-buddy`）。
 
 注意：不要修改我的系统执行策略，不要询问、读取或复述任何 API key。
 ```
@@ -100,12 +100,12 @@ sudo apt install texlive-xetex texlive-lang-chinese   # Linux
 
 ### 更新
 
-更新不依赖 `npx`，统一使用 GitHub Releases 发行包 zip：
+两种更新方式均使用GitHub Releases发行包ZIP，不依赖`npx`，不影响`study-buddy-data/`。
 
-- **方式一（推荐）**：直接对 AI 编程助手说“更新 study-buddy”，助手会检查最新 Release 并说明更新内容，经你确认后下载最新发行包 zip 解压覆盖原有 `study-buddy/` 目录（兼容软链接，不会影响 `study-buddy-data/`）；
-- **方式二（手动）**：前往 [Releases](https://github.com/Liunian06/study-buddy/releases/latest) 下载最新的 `study-buddy-v<版本号>.zip`，解压后覆盖原有的 `study-buddy/` 目录即可（`study-buddy-data/` 不受影响）。
+- **方式一（推荐）**：直接对AI编程助手说“更新study-buddy”。助手会检查最新发行版并说明更新内容，经你确认后下载并解压发行包，解析软链接后，同步更新当前安装范围内的各个独立副本。
+- **方式二（手动）**：前往[Releases](https://github.com/Liunian06/study-buddy/releases/latest)下载最新的`study-buddy-v<版本号>.zip`，解压后覆盖原有的`study-buddy/`目录。
 
-脚本运行结束时会自动检查是否有新版本，有则提示最新发行包下载链接与当前安装目录。设置环境变量 `STUDY_BUDDY_NO_UPDATE_CHECK=1` 可关闭检查。
+每次对话首次使用时检查是否有新版本。`ocr_cli.py`（`--dry-run`和`--init-config`除外）和`compile_tex.py`在退出码为0或1时自动检查。发现新版本时会提示最新发行包下载链接与当前安装目录。设置环境变量`STUDY_BUDDY_NO_UPDATE_CHECK=1`可关闭检查。
 
 ### 开始使用
 
@@ -124,16 +124,16 @@ sudo apt install texlive-xetex texlive-lang-chinese   # Linux
 
 skill包含12个工作流，入口为[SKILL.md](.claude/skills/study-buddy/SKILL.md)。
 
-- **首次使用**：检查环境、建数据目录和配置文件、建学期总览和第一门课；空目录下还会建 `CLAUDE.md` 和 `AGENTS.md`，让助手每次都先加载本 skill
-- **资料整理**：课件、教材、往年题转成讲义 `讲义/` 和目录 `讲义目录.md`
-- **学期规划**：各课的及格路径写进`课程信息.md`，跨课总览和每周清单写进`学期规划.md`。
+- **首次使用**：检查环境、建数据目录和配置文件、建学期总览和第一门课；当前目录为空且经你确认是长期工作目录后，建`CLAUDE.md`和`AGENTS.md`，让助手每次都先加载本skill
+- **资料整理**：课件、参考资料、教材、往年题转成讲义`讲义/`和目录`讲义目录.md`；考前≤1天走精简模式，跳过讲义，直接产出知识结构与来源索引
+- **学期规划**：各课的目标与路径（保过或高分）写进`课程信息.md`，跨课总览和每周清单写进`学期规划.md`。
 - **设计学习风格**：对照教科书式、苏格拉底式、故事式和大白话式样张，可选一种、混搭或自定义。
 - **跟课学习**：逐节讲解、小测、记错题。考前≤3天默认直讲，要求大白话或听不懂时改用大白话直讲。
 - **阶段复习**：按课件、大纲、作业、往年题或老师说明定范围，出完整卷摸底，讲解加检验，练到目标档位，再用完整卷查遗忘。完整卷分摸底、查遗忘、模拟三种用途，后两种给粗估分。每套完整卷按教材覆盖范围内全部知识点和核心考法，题型参考往年真题。
 - **出卷检测**：根据学习进度和考试时间推荐检验卷或完整卷，确认后出卷。
 - **期末速通**：考前 3 天内的速通计划、模拟卷、考前速记清单
-- **考试提纲**：按考试规则整理可打印的提纲。全开卷（可带任意纸质材料）默认优先做**教材对照提纲**（按教材顺序列关键词-教材索引表并全面押题、逐题给忠于教材原文的分点答案），也可按需做按知识点整理的**开卷提纲**（带目录和速查表）；只带一张 A4 做小抄；只带教材做教材查阅指南；闭卷做背诵稿和填空版。范围直接沿用阶段复习定下的考试范围，写完的提纲会登记进同一考试的复习计划。内容写成 tex 编译成 PDF，公式能正常显示，需要安装 TeX（Windows 用 MiKTeX，macOS 用 MacTeX，Linux 用 TeX Live）
-- **Presentation**：pre 底稿、讲稿、Q&A 和 pptx
+- **考试提纲**：按考试规则整理可打印的提纲。全开卷（可带任意纸质材料）默认优先做**教材对照提纲**（按教材顺序列关键词-教材索引表并全面押题、逐题给忠于教材原文的分点答案），也可按需做按知识点整理的**开卷提纲**（带目录和速查表）；只带一张A4做小抄（可用打印标尺实测；黑白打印用纯黑加粗和黑框白底）；只带教材做教材查阅指南；闭卷做背诵稿和填空版。范围直接沿用阶段复习定下的考试范围，写完的提纲会登记进同一考试的复习计划。内容写成 tex 编译成 PDF，公式能正常显示，需要安装 TeX（Windows 用 MiKTeX，macOS 用 MacTeX，Linux 用 TeX Live）
+- **Presentation**：pre底稿、讲稿、Q&A，原生生成pptx，转PDF逐页视觉自检后交付
 - **课程论文**：完整论文和提交文件
 - **完成作业**：case study、task、报告、习题的完整作业和提交文件
 
@@ -171,11 +171,11 @@ study-buddy-data/
 └── 0101_微观经济学/          # <学期号2位><课程序号2位>_<课程名>
     ├── 原始资料/            # 你放入的原始课件，只读不改
     ├── 课程资料/            # 整理后的副本（复制并改名）
-    ├── 课程信息.md          # 评分构成、考核表、已得成绩、及格路径、老师/课程通用格式要求
+    ├── 课程信息.md          # 评分构成、考核表、已得成绩、目标与路径（保过或高分）、老师/课程通用格式要求
     ├── 讲义目录.md          # 讲义目录、知识结构、考点权重、学习进度
     ├── 错题本.md            # 错题本
     ├── 讲义/                # 按知识点排好的讲义，第NN章_<知识点名>.md
-    ├── 考试复习/            # 按考试分子目录：期中、期末、小测_<日期>，内含考试范围、复习计划、模拟卷、考试提纲
+    ├── 考试复习/            # 按考试分子目录：期中、期末、小测_<日期>，内含考试范围、复习计划、模拟卷、考试提纲，期末考前3天内另含速通计划
     ├── Pre/                 # 按次建子目录：Pre 信息、分工表、底稿/翻译稿/pptx（_v1/_v2）、媒体/
     ├── 论文/                # 按次建子目录：论文信息、分工表、底稿/翻译稿/提交文件（_v1/_v2）、媒体/
     └── 作业/                # 按次建子目录：作业信息、分工表、底稿/翻译稿/提交文件（_v1/_v2）、媒体/

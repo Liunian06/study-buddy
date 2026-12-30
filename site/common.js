@@ -215,7 +215,17 @@
       const time = el("time", null, entry.date);
       time.dateTime = entry.date;
       const changes = el("ul");
-      entry.items.forEach(line => changes.append(el("li", null, line)));
+      entry.items.forEach(line => {
+        if (typeof line === "string") {
+          changes.append(el("li", null, line));
+        } else {
+          const parent = el("li", null, line.text);
+          const children = el("ul");
+          line.children.forEach(child => children.append(el("li", null, child)));
+          parent.append(children);
+          changes.append(parent);
+        }
+      });
       item.append(el("h2", null, "v" + entry.version), time, changes);
       log.append(item);
     });

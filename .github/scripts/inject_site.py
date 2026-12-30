@@ -28,8 +28,15 @@ for line in (skill_dir / "CHANGELOG.md").read_text(encoding="utf-8").splitlines(
             break
         current = {"version": m.group(1), "date": m.group(2), "items": []}
         entries.append(current)
-    elif current is not None and line.startswith("- "):
-        current["items"].append(line[2:].replace("`", "").strip())
+    elif current is not None and (bullet := re.match(r"^(  )?- (.*)", line)):
+        items = current["items"]
+        text = bullet.group(2).replace("`", "").strip()
+        if bullet.group(1) is None:
+            items.append(text)
+        else:
+            if isinstance(items[-1], str):
+                items[-1] = {"text": items[-1], "children": []}
+            items[-1]["children"].append(text)
 
 patch = (
     "\n;(function(){var C=window.SITE_CONTENT;"
