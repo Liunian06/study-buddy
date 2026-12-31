@@ -24,7 +24,7 @@
 3. 确认范围：把第2步的结论给用户核对。确认后按[考试复习子目录](../references/data-layout.md#考试复习子目录)创建目录，按[覆写规则](../references/data-layout.md#覆写规则)将结论写进固定的`<课程名>_<考试名>_考试范围.md`（模板见[exam-scope.template.md](../assets/templates/exam-scope.template.md)）。
 4. 建复习计划：套用[review-plan.template.md](../assets/templates/review-plan.template.md)写出`<课程名>_<考试名>_复习计划.md`，把范围内的知识点逐个列进表，档位先按“未接触”或讲义进度填。同目录已有复习计划时直接读入并在原文件上增补，按[试卷状态](../references/data-layout.md#交付物状态)优先续做或续批。先读该课`课程信息.md`的目标，高分课按[exam-cramming.md](../references/exam-cramming.md)的“高分课的做法”加题型训练
 5. 出完整卷摸底：先按[试卷状态](../references/data-layout.md#交付物状态)续做或续批已有卷；按当前范围和实际覆盖复用同次考试的摸底结果。需要新卷时，单独检查[命题依据](../references/exam-review.md#范围依据与命题依据)，材料齐备后按[出卷检测](make-exam-paper.md)确定语言并保存`模拟卷.md`，按需保存`答题卡.md`，用途记摸底，登记为`待作答`。摸底不给预估分。
-6. 用户作答后更新为`已作答`，批改完成后保存`批改记录.md`并更新为`已批改`，按[掌握度规则](../references/exam-review.md#掌握度六档)更新原档位，确认遗忘的点重新排进补学。
+6. 用户作答后更新为`已作答`，按[批改与估分](../references/exam-review.md#批改与估分)逐题批改，完成后保存`批改记录.md`并更新为`已批改`，按[掌握度规则](../references/exam-review.md#掌握度六档)更新原档位，确认遗忘的点重新排进补学。
 7. 补学与检验。批改后定位知识点、错因及材料出处，附对应讲义（如有）。先补[执行记录中未处理的填空错点](../references/exam-notes.md#和阶段复习的衔接)，其余按权重从高到低、档位从低到高排序。按[跟课学习](study-with-notes.md)的复习调用规则补学，传入本次讲法和返回位置，取材和讲法按跟课第2–3步。新题检验后按[下一步动作策略](../references/exam-review.md#下一步动作策略集)处理，回写结果和档位，返回本步处理下一点。
 8. 准备收尾：时间紧时按[时间裁剪](../references/exam-review.md#时间裁剪先告知再裁剪)调整补学安排。挂起或裁剪后还有未达标点也可收尾。
 9. 查遗忘（可选）：用户愿意继续且时间允许时，按[试卷状态](../references/data-layout.md#交付物状态)续做或续批已有卷，或按[出卷检测](make-exam-paper.md)生成新卷。完整卷用途记查遗忘，批改后给粗估分。按新检验更新原档位，确认遗忘的点排回第7步，偶尔粗心算错就针对错处练1题。继续补学也以用户意愿和剩余时间为准。

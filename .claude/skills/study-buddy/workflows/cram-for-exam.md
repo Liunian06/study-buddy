@@ -19,11 +19,11 @@
 用户叫停或时间用完时，直接按[阶段复习第10步](exam-review.md#步骤)收尾。
 
 1. 检查前提。按[exam-cramming.md](../references/exam-cramming.md)检查草稿或讲义的实际内容及范围覆盖情况。课程资料尚未整理时进入[organize-materials.md](organize-materials.md)，按[精简模式](../references/material-processing.md#精简模式)完成OCR和材料索引后返回本流程。同次考试目录下没有`复习计划.md`时，按[review-plan.template.md](../assets/templates/review-plan.template.md)建一份最小版（考试时间、范围确定程度、目标档位默认能做题、当前进度未开始、知识点与掌握度表取考试范围或讲义目录的知识点），其唯一性见`SKILL.md`选择规则。
-2. 摸底。先按[试卷状态](../references/data-layout.md#交付物状态)续做或续批已有卷；同次考试已摸底时复用结果。尚未摸底时，先按[出卷前语言规则](../references/exam-cramming.md#出卷前确定试卷语言)确定语言，再按[出卷检测](make-exam-paper.md)出完整卷摸底：剩余≤24小时默认推荐短摸底，>24且≤72小时默认全量摸底。短摸底按[时间裁剪](../references/exam-review.md#时间裁剪先告知再裁剪)确认并记录未测点。批改后将知识点、错因及材料出处写入复习计划的执行记录，按检验结果更新掌握度；有讲义时附对应位置。摸底不给预估分。
+2. 摸底。先按[试卷状态](../references/data-layout.md#交付物状态)续做或续批已有卷；同次考试已摸底时复用结果。尚未摸底时，先按[出卷前语言规则](../references/exam-cramming.md#出卷前确定试卷语言)确定语言，再按[出卷检测](make-exam-paper.md)出完整卷摸底：剩余≤24小时默认推荐短摸底，>24且≤72小时默认全量摸底。短摸底按[时间裁剪](../references/exam-review.md#时间裁剪先告知再裁剪)确认并记录未测点。按[批改与估分](../references/exam-review.md#批改与估分)逐题批改，将知识点、错因及材料出处写入复习计划的执行记录，按检验结果更新掌握度；有讲义时附对应位置。摸底不给预估分。
 3. 分配时间：摸底确认遗忘时，按实际水平更新原档位并重新排进补学；偶尔粗心算错时，针对错处练1题。优先安排[执行记录中未处理的填空错点](../references/exam-notes.md#和阶段复习的衔接)，其余按“考点权重×不熟程度”排序，分两轮，按可用时段预留限时模拟，套用[cram-plan.template.md](../assets/templates/cram-plan.template.md)写出速通计划，保存到`考试复习/<考试名>/<课程名>_<考试名>_速通计划.md`。先读该课`课程信息.md`的目标，高分课按[exam-cramming.md](../references/exam-cramming.md)的“高分课的做法”加题型训练和错题复盘
 4. 确认点：给用户看速通计划。高分课按[模拟排程规则](../references/exam-cramming.md#高分课的做法)列出0/1/2套中的可行方案及各自所需投入，由用户选择。选0套时集中复盘核心错题和高频考点。用户确认后按选定方案更新并执行速通计划。
 5. 针对性补学。按计划将薄弱知识点交给[跟课学习](study-with-notes.md)（携带信息见该流程“输入”）。取材和讲法按跟课第2–3步。补学与新题检验的证据、执行记录和掌握度变更只写入`复习计划.md`；`速通计划.md`只更新剩余时段分配和任务勾选状态。检验后返回调用步骤。练习和错题记录见[速通细则](../references/exam-cramming.md)。
-6. 模拟与速记。计划安排模拟时，按[试卷状态](../references/data-layout.md#交付物状态)续做或续批已有卷；需要新卷时按[出卷检测](make-exam-paper.md)出完整卷，用途记模拟。按[模拟细则](../references/exam-cramming.md#模拟)限时作答并分项报告批改与估分结果。按下一步动作策略处理错题，需要补学时按第5步调用，检验后继续模拟。最后给出一页速记清单并登记为`已交付`。
+6. 模拟与速记。计划安排模拟时，按[试卷状态](../references/data-layout.md#交付物状态)续做或续批已有卷；需要新卷时按[出卷检测](make-exam-paper.md)出完整卷，用途记模拟。按[模拟细则](../references/exam-cramming.md#模拟)限时作答，按[批改与估分](../references/exam-review.md#批改与估分)逐题批改，再分项报告结果。按下一步动作策略处理错题，需要补学时按第5步调用，检验后继续模拟。最后给出一页速记清单并登记为`已交付`。
 
 ## 产出
 
