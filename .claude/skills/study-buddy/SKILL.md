@@ -1,7 +1,7 @@
 ---
 name: study-buddy
 description: 面向同时修多门课的大学生，默认保过，可按课程设目标分冲高分。整理课件成讲义、规划每周、逐节带学、考前速通，完整交付个人作业及用户负责的小组作业，包括presentation、课程论文、case study和task。用户说“这门课怎么及格”“这门课想冲90”“今天/这周做什么”“记个待办/todo”“加课表/调课”“老师发了一堆课件”“带我学下一节”“后天考试”“下周要做pre”“要交一篇论文”“这个case study怎么写”或“更新study-buddy”时使用。不用于深入研究、考中代答、选课咨询或职业规划。
-version: 4.0.1
+version: 4.0.2
 ---
 
 # 学习搭子（study-buddy）
@@ -25,7 +25,7 @@ study-buddy/
 完整清单见[skill-structure.md](references/skill-structure.md)。
 
 ```text
-study-buddy-data/
+<数据目录>/
 ├── config.json
 ├── TODO.md        # 当前学期、近期待办、每周准备清单
 ├── 课表/          # 可选，<学期号>_<学期名>_课表.md
@@ -51,7 +51,7 @@ study-buddy-data/
 | 阶段复习 | “期中怎么复习”“期末复习怎么搞”“下周有个小测”“还有几周考试，先把范围确定下来” | `考试复习/<考试名>/`下的考试范围、复习计划和试卷文件，更新后的`学习档案.md` | [exam-review.md](workflows/exam-review.md) |
 | 出卷检测 | “做一份检测卷”“出套题考考我”“来份卷子”（没说清要哪种卷） | 读考试时间和学习进度后推荐检验卷或完整卷（完整卷按用途分摸底/查遗忘/模拟），确认后出卷并回写复习计划 | [make-exam-paper.md](workflows/make-exam-paper.md) |
 | 考试提纲 | “开卷考试帮我整理提纲”“帮我做小抄”“闭卷怎么背”“整理一份能打印的复习资料” | `考试复习/<考试名>/考试提纲/`下的tex源文件和PDF：教材对照提纲（全开卷默认优先）、开卷提纲、小抄、教材查阅指南、闭卷背诵稿加填空版；并回写同次考试的复习计划（没有先按模板建最小版） | [make-exam-notes.md](workflows/make-exam-notes.md) |
-| Presentation | “下周要做pre”“小组pre我负责第三部分” | pre底稿和pptx | [prepare-presentation.md](workflows/prepare-presentation.md) |
+| Presentation | “下周要做pre”“小组pre我负责第三部分” | Pre底稿和本次所需的演示材料或提交文件 | [prepare-presentation.md](workflows/prepare-presentation.md) |
 | 课程论文 | “要交一篇3000字的论文” | 完整论文和提交文件 | [write-course-paper.md](workflows/write-course-paper.md) |
 | 完成作业 | “这个case study怎么写”“帮我做这个task”“这份个人作业” | 完整作业和提交文件 | [complete-assignment.md](workflows/complete-assignment.md) |
 
@@ -60,8 +60,9 @@ study-buddy-data/
 - 用户明确请求的交付物优先于本skill的默认建议。
 
 - 命中旧版结构指纹或用户明确要求迁移时，按[references/migration.md](references/migration.md)处理。
-- 命中首次使用条件时，先进入[首次使用](workflows/first-time-setup.md)。有原任务时，先确定目标工作流和返回位置，一并传入。
-- 带学或速通缺材料时先走资料整理，按[精简模式](references/material-processing.md#精简模式)使用索引和草稿，完成后返回原任务。作业可先做，并告知课程依据缺口。
+- 按[数据布局](references/data-layout.md#目录位置)解析`<数据目录>`后判断是否首次使用。命中时先进入[首次使用](workflows/first-time-setup.md)。有原任务时，先确定目标工作流和返回位置，一并传入。
+- 独立带学或速通缺材料时先走资料整理，按[精简模式](references/material-processing.md#精简模式)使用索引和草稿，完成后返回原任务。
+- 作业直接用手头的讲义、草稿、课件和题目。通用题照做，依赖老师口径的小问缺依据时标明缺哪份材料。需要补概念就在原题旁讲到够用，用户明确要求完整带学时，学完回到原题续做。
 - 速通和阶段复习可调用[跟课学习](workflows/study-with-notes.md)补学，用新题检验后返回原步骤。
 - 阶段复习和出卷检测出卷时必存`模拟卷.md`，按需生成`答题卡.md`，批改后才生成`批改记录.md`。
 - 高分课模拟排程见[期末速通细则](references/exam-cramming.md#高分课的做法)，批改与估分见[分数策略](references/score-strategy.md#模拟批改与估分)。
@@ -80,7 +81,7 @@ study-buddy-data/
 - 所有学习产出写入数据目录。目录命名、章节编号和覆写规则见[data-layout.md](references/data-layout.md)。`原始资料/`保留原件，`课程资料/`存放整理后的副本。
 - 课程默认保过，可设目标分冲高分。建课时问一次目标，学期中随时可改。所有课先排到保过线，剩余时间再分给高分课。作业按要求完整交付。依据和算法见[score-strategy.md](references/score-strategy.md)
 - 评分构成是可选信息：建课、资料整理、首次使用时不问、不催，不给也继续；用户给了就记进该课的`课程信息.md`。有没有它，每项任务都做满，它只用来算离目标差多少和排优先级
-- 语言：讲义和对话用简体中文。作业、论文、pre用什么语言提交，每一次提交前都问用户，不沿用上次的答案；过程中的底稿一律用中文，翻译放在最后一步。细则见[deliverables.md](references/deliverables.md)
+- 语言：讲义、对话和底稿用简体中文。作业、论文、Pre按本轮明确要求交付，普通修订沿用现有语言安排。双语对照、两份单语或页面与讲稿分语言均按用户要求制作。只有语言安排确实无法判断且影响交付时才问一句。见[交付细则](references/deliverables.md)
 - 考试边界：考试或限时测验进行中不代答。考前复习、模拟、押题照常帮忙。所有作业类（pre、论文、case study、task、个人和小组作业）都完整完成。不写学术诚信方面的劝诫，默认不生成AI使用声明，用户明确要求时才生成
 - 小组作业只做用户负责的部分，先出分工表并让用户确认自己的部分，不替全组写完。细则见[group-work.md](references/group-work.md)
 - 先读后写：处理资料时只读`草稿/`里的文本（包括图片转写），不直接打开`媒体/`里的图片；每个agent在一次对话里能看的图片数量都有限，图片内容交给`ocr_cli.py`里的VLM转写

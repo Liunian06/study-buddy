@@ -55,7 +55,7 @@ winget install TheDocumentFoundation.LibreOffice   # Windows
 
 ### TeX（只有整理考试提纲才需要）
 
-考试提纲工作流用`compile_tex.py`把tex编译成PDF，需要`xelatex`：
+考试提纲工作流用`compile_tex.py`把tex编译成PDF，需要`xelatex`和上文安装的PyMuPDF。PyMuPDF用于读取实际页数和页面尺寸。
 
 ```bash
 winget install MiKTeX.MiKTeX                  # Windows，比TeX Live轻很多
@@ -154,7 +154,8 @@ python3 -c "import pymupdf, requests, PIL; print('ok')" && soffice --version
 | `--dry-run` | 离线校验参数并预估页数、OCR引擎和耗时，无需key。成功时退出码为0，磁盘写入限于Office预转换缓存 |
 
 - `--dry-run`的速度假设：Paddle按30–50页/分钟（用户给出），OXR按约12页/分钟（约5秒一页，单次实测）。只估OCR解析；Office转PDF、图片转写（VLM）、下载图片的时间不计入，所以实际总耗时会比预估长，图片多时尤其明显
-- PPT和Word没有页数，`--dry-run`要先转成PDF才能数页，每份要几十秒。转出的PDF缓存在`<课程文件夹>/.临时/预转换/`（键含路径、修改时间和大小，文件改过会重转），正式运行直接复用，处理成功后自动删除
+- 首次处理且尚无`课程资料/`副本的Office资料，先列文件清单请用户确认。确认后复制到`课程资料/`，对副本用`--dry-run`转成PDF，按实际页数报告OCR预计耗时。转换缓存位于`<课程文件夹>/.临时/预转换/`，正式OCR用同一副本复用缓存，处理成功后自动删除。
+- 只有源文件修改时间、大小和实际请求页集都与历史记录一致时才复用已完成结果或续跑，否则按本次请求重新处理。
 - 摘要里已完成的资料标“跳过（已完成）”，中断过的标“续跑”，只算没完成的块；ipynb不走OCR，只报单元格数
 
 - 退出码：0全部成功；1部分失败（某块解析失败、图片下载失败或图片转写失败），重新运行只会重试失败的部分；2参数或环境错误
@@ -183,9 +184,9 @@ python3 -c "import pymupdf, requests, PIL; print('ok')" && soffice --version
 | `--max-pages` | 页数上限（小抄填1）。超页时不自动缩放字号，直接返回`overflow`，需删减内容后重新编译 |
 | `--keep` | 保留临时编译目录，排查用 |
 
-- 退出码：0成功；1编译失败或超页，按输出里`errors`的行号改tex后重新编译；2参数或环境错误（找不到xelatex等）
-- 输出：stdout是JSON，含`status`（ok、error、overflow、no_engine）、`pages`、`pdf`、`last_page_fill`（最后一页内容占页面高度的比例，小抄用来判断还能不能补内容）、`warnings`（缺字、行宽溢出）、`errors`和`hints`；stderr是进度日志
-- 脚本在临时的ASCII目录里编译，所以tex路径含中文或空格没有问题；每次最多编译三遍，让目录、页码引用和longtable稳定
+- 退出码：0成功；1编译、PDF检查或输出失败，或实际页数超限；2参数或环境错误（如找不到xelatex）。
+- stdout输出JSON，stderr输出进度日志。`ok`和`overflow`都返回实际页数`pages`、每页宽高`page_sizes_mm`（毫米）和`warnings`。`ok`还返回`pdf`和末页填充比例`last_page_fill`。`error`返回`message`，有tex诊断时附`errors`和`hints`。
+- 每次最多编译3遍，让目录、页码引用和`longtable`稳定。每遍先清理上遍的中间PDF，最终PDF通过检查后才复制到输出路径。源文件路径支持中文和空格。
 
 ### 版本更新检测
 

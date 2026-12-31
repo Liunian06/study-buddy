@@ -5,7 +5,7 @@
 - 先用Office COM（PowerPoint、Word），排版最接近原文件
 - 没装Office、COM报错或没装pywin32时，改用WPS COM（WPS演示KWPP.Application、WPS文字KWPS.Application）
 - 再不行退到LibreOffice；三者都没有才报错
-- 当注册表显示Office的ProgID已被WPS接管时，跳过第一轮Office COM、直接用WPS（避免重复驱动WPS）
+- Office的ProgID由WPS接管且对应的WPS专用ProgID已注册时，先试WPS专用入口，失败再试Office的ProgID
 macOS、Linux：直接用LibreOffice（soffice --headless），不需要pywin32。
 
 WPS的支持：WPS Office在Windows上注册的COM ProgID与Microsoft Office不同，文字是KWPS.Application、
@@ -276,11 +276,10 @@ def _wps_to_pdf(src, out_pdf, log):
 
 
 def _rounds(src):
-    """返回(Office ProgID, WPS ProgID, 该Office ProgID的实际实现方)"""
+    """返回(Office ProgID, 已注册的WPS ProgID, Office ProgID的实际实现方)"""
     is_ppt = Path(src).suffix.lower() in OFFICE_PPT
     office_progid = "PowerPoint.Application" if is_ppt else "Word.Application"
-    wps_progid = ((_first_progid(WPS_PPT_PROGIDS) or "KWPP.Application") if is_ppt
-                  else (_first_progid(WPS_DOC_PROGIDS) or "KWPS.Application"))
+    wps_progid = _first_progid(WPS_PPT_PROGIDS if is_ppt else WPS_DOC_PROGIDS)
     provider = progid_provider(office_progid)
     return office_progid, wps_progid, provider
 
@@ -302,38 +301,28 @@ def convert_to_pdf(src, out_pdf, log=print):
         return
 
     office_progid, wps_progid, provider = _rounds(src)
-    if provider == "wps":
-        log(f"  {office_progid}由WPS接管，跳过第一轮，直接用{wps_progid}")
+    wps_first = provider == "wps" and wps_progid is not None
+    wps_progid = wps_progid or ("KWPP.Application" if src.suffix.lower() in OFFICE_PPT else "KWPS.Application")
+    candidates = [("Office", office_progid), ("WPS", wps_progid)]
+    if wps_first:
+        log(f"  {office_progid}由WPS接管，先用{wps_progid}")
+        candidates.reverse()
     elif provider == "other":
         log(f"  {office_progid}由第三方程序接管，仍先按Office试一轮")
 
     errors = []
-    if provider == "wps":
-        errors.append(f"Office COM跳过（{office_progid}由WPS接管）")
-    else:
+    for name, progid in candidates:
         try:
-            _com_to_pdf(src, out_pdf, log, progid=office_progid)
+            _com_to_pdf(src, out_pdf, log, progid=progid)
         except ImportError:
-            errors.append("Office COM需要pywin32")
+            errors.append(f"{name} COM需要pywin32")
         except Exception as ex:  # noqa: BLE001  没装软件、COM启动失败、文件打不开等
-            errors.append(f"Office COM转换失败（{(str(ex) or type(ex).__name__)[:80]}）")
+            errors.append(f"{name} COM转换失败（{(str(ex) or type(ex).__name__)[:80]}）")
         if _pdf_ok(out_pdf):
             return
-        errors.append("Office COM未生成PDF")
+        errors.append(f"{name} COM未生成PDF")
         out_pdf.unlink(missing_ok=True)
         log(f"  {errors[-1]}，试下一档")
-
-    try:
-        _com_to_pdf(src, out_pdf, log, progid=wps_progid)
-    except ImportError:
-        errors.append("WPS COM需要pywin32")
-    except Exception as ex:  # noqa: BLE001
-        errors.append(f"WPS COM转换失败（{(str(ex) or type(ex).__name__)[:80]}）")
-    if _pdf_ok(out_pdf):
-        return
-    errors.append("WPS COM未生成PDF")
-    out_pdf.unlink(missing_ok=True)
-    log(f"  {errors[-1]}，试下一档")
 
     soffice = find_soffice()
     if soffice:

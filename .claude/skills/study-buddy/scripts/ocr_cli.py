@@ -30,6 +30,7 @@ OFFICE_PPT = {".ppt", ".pptx"}
 OFFICE_DOC = {".doc", ".docx"}
 SKILL_DIR = Path(__file__).resolve().parent.parent
 SKIP_MARK = "[跳过："
+UNRECOGNIZED_MARK = "[无法识别]"
 MAX_SELECTED_PAGES = 100_000
 MAX_IMAGE_BYTES = 20 * 1024 * 1024
 MAX_IMAGE_PIXELS = 20_000_000
@@ -333,12 +334,11 @@ def parse_with_tier(fitz, src_pdf, pages, tier, course_dir, mat_id, work_dir, ta
         make_chunk_pdf(fitz, src_pdf, sub, part)
         res = run_engine(tier["engine"], tier["cfg"], part, course_dir, mat_id, f"{tag}f{si}")
         part.unlink(missing_ok=True)
-        if len(res.get("pages", [])) != len(sub):
-            raise RuntimeError(f"{tier['label']}返回{len(res.get('pages', []))}页，应为{len(sub)}页")
+        _validate_chunk_pages(res["pages"], len(sub))
         for pg in res["pages"]:
             if pg.get("unpaged"):  # 没有分页信息的输出，合并范围是这个小块而不是整块
                 pg["unpaged_range"] = [sub[0], sub[-1]]
-        merged.extend(res["pages"])
+        merged.extend(sorted(res["pages"], key=lambda pg: pg["page_num"]))
     for i, pg in enumerate(merged):
         pg["page_num"] = i
     return {"pages": merged}
@@ -750,7 +750,7 @@ def mineru_items_to_pages(items, n_pages, img_rel):
             raise RuntimeError(f"MinerU的content_list[{i}]必须是JSON对象")
         idx = it.get("page_idx")
         if type(idx) is not int or not 0 <= idx < n_pages:
-            continue
+            raise RuntimeError(f"MinerU的content_list[{i}].page_idx无效：{idx!r}")
         pg, blocks, t = pages[idx], pages[idx]["blocks"], it.get("type")
         text_fields = ("type", "text", "img_path")
         extra_field = {"chart": "content", "table": "table_body", "code": "code_body"}
@@ -941,6 +941,9 @@ def mineru_parse(cfg, pdf_path, img_dir=None, img_rel=None):
                 raise RuntimeError("MinerU结果包的layout.json缺少pdf_info数组")
             if len(pdf_info) != n_pages:
                 raise RuntimeError(f"返回{len(pdf_info)}页，应为{n_pages}页")
+            indices = [page.get("page_idx") for page in pdf_info]
+            if any(type(idx) is not int for idx in indices) or sorted(indices) != list(range(n_pages)):
+                raise RuntimeError("MinerU结果包的layout.json页号与PDF不符")
         result = mineru_items_to_pages(items, n_pages, img_rel)
         for entry in entries:
             if entry.filename.startswith("images/") and not entry.is_dir():
@@ -1659,6 +1662,7 @@ def process_pdf_material(mat, src_pdf, pages, course_dir, work_dir, cfg, vlm, fi
                         else:  # 退下来的档位，单块上限不同，按它的上限重新拆
                             res = parse_with_tier(fitz, src_pdf, ch["pages"], tier, course_dir, mat["id"],
                                                   work_dir, f"{tag}t{try_level}")
+                    _validate_chunk_pages(res["pages"], len(ch["pages"]))
                     used, last_tier = tier["label"], tier
                     break
                 except Exception as e:  # noqa: BLE001
@@ -1675,7 +1679,6 @@ def process_pdf_material(mat, src_pdf, pages, course_dir, work_dir, cfg, vlm, fi
                     try_level += 1
                     if permanent:
                         level = try_level
-            _validate_chunk_pages(res["pages"], len(ch["pages"]))
             atomic_write_json(cache_file, res)
             ch["status"], ch["error"] = "ok", None
             ch["engine"], ch["seconds"] = used, round(time.time() - t0, 1)
@@ -1721,17 +1724,15 @@ def process_pdf_material(mat, src_pdf, pages, course_dir, work_dir, cfg, vlm, fi
     return None
 
 
-def process_ipynb_material(mat, src, course_dir, cfg):
+def process_ipynb_material(mat, nb, course_dir, cfg):
     """ipynb本地解析，图像输出另存到media。返回草稿正文，同时登记mat['images']"""
     media_dir = _material_media_dir(course_dir, mat)
     dl = _dl_cfg(cfg)
     max_bytes = dl["max_bytes"]
     max_encoded = ((max_bytes + 2) // 3) * 4
-    nb = json.loads(src.read_text(encoding="utf-8"))
     cells = nb.get("cells", [])
     imgs = mat.setdefault("images", {})
     lang = nb.get("metadata", {}).get("language_info", {}).get("name", "python")
-    mat["pages"] = len(cells)
     parts = []
     for ci, c in enumerate(cells, 1):
         src_text = "".join(c.get("source", []))
@@ -1778,6 +1779,10 @@ def process_ipynb_material(mat, src, course_dir, cfg):
     return "\n\n".join(p for p in parts if p) + "\n"
 
 
+def is_unrecognized(text):
+    return isinstance(text, str) and text.strip() == UNRECOGNIZED_MARK
+
+
 def run_vlm(mat, course_dir, vlm, manifest, cfg):
     media_dir = _material_media_dir(course_dir, mat)
     cache = manifest.setdefault("vlm_cache", {})
@@ -1785,6 +1790,9 @@ def run_vlm(mat, course_dir, vlm, manifest, cfg):
     # 第一步（主线程）：分类，筛出真正需要请求的图片，相同内容的图片只请求一次
     todo = {}  # hash -> [(key, entry, path)]
     for key, e in mat.get("images", {}).items():
+        if is_unrecognized(e.get("text")):
+            e["vlm"] = "failed"
+            e.pop("text")
         if not e.get("file"):
             continue
         if e.get("vlm") in ("ok", "skipped"):
@@ -1807,6 +1815,8 @@ def run_vlm(mat, course_dir, vlm, manifest, cfg):
             e["vlm"], e["vlm_error"] = "failed", str(exc)[:150]
             continue
         e["hash"] = h
+        if is_unrecognized(cache.get(h)):
+            cache.pop(h)
         if h in cache:
             e["vlm"], e["text"] = "ok", cache[h]
             continue
@@ -1818,6 +1828,8 @@ def run_vlm(mat, course_dir, vlm, manifest, cfg):
         txt = vlm.transcribe(path)
         if not txt:
             raise RuntimeError("空结果")
+        if is_unrecognized(txt):
+            raise RuntimeError("无法识别")
         return txt
 
     # 第二步：线程池并发请求，最多max_concurrency个请求同时在途；manifest只在主线程里改
@@ -1962,13 +1974,42 @@ def is_done(mat, draft_path, vlm, course_dir):
             state = entry.get("vlm")
             if state not in (None, "ok", "skipped", "pending", "failed"):
                 return False
-            if state in stale or (state == "ok" and not isinstance(entry.get("text"), str)):
+            text = entry.get("text")
+            if state in stale or (state == "ok" and not isinstance(text, str)) or is_unrecognized(text):
                 return False
             if not safe_media_path(media_dir, entry.get("file")).is_file():
                 return False
     except (KeyError, OSError, ValueError, RuntimeError):
         return False
     return True
+
+
+def matches_request(mat, request):
+    return all(mat.get(key) == value for key, value in request.items())
+
+
+def material_request(src, mat, course_dir, fitz, selected):
+    st = src.stat()
+    request = {"mtime": st.st_mtime_ns, "size": st.st_size}
+    suffix = src.suffix.lower()
+    pdf = nb = None
+    if suffix == ".ipynb":
+        nb = json.loads(src.read_text(encoding="utf-8"))
+        total = len(nb.get("cells", []))
+        selected = None
+    elif suffix == ".pdf":
+        pdf = src
+        total = _page_count(fitz, pdf)
+    elif matches_request(mat, request) and "source_pages" in mat:
+        # 历史页数仅用于判断是否已完成，继续处理前由实际PDF校验页集。
+        total = mat["source_pages"]
+        pages = list(range(1, total + 1)) if selected is None else selected
+        return {**request, "source_pages": total, "selected_pages": pages}, None, None
+    else:
+        pdf = cached_office_pdf(src, course_dir)
+        total = _page_count(fitz, pdf)
+    request.update(source_pages=total, selected_pages=select_pages(total, selected, src))
+    return request, pdf, nb
 
 
 def fmt_minutes(pages, engine):
@@ -1986,22 +2027,23 @@ def dry_run(files, types, course_dir, engine, vlm, fitz, sel, warnings):
     rows, total = [], 0
     for f, tp in zip(files, types):
         row = {"name": f.stem.strip(), "file": f.name, "type": TYPE_NAMES[tp], "format": f.suffix.lower().lstrip(".")}
-        mat = next((m for m in manifest["materials"] if m["source"] == str(f)), None)
+        mat = next((m for m in manifest["materials"] if m["source"] == str(f)), {})
         try:
-            draft = safe_media_path(course_dir / "草稿", f"{mat['dirname']}.md") if mat else None
-            if mat and is_done(mat, draft, vlm, course_dir):
-                if sel is not None and f.suffix.lower() != ".ipynb":
-                    src_pdf = f if f.suffix.lower() == ".pdf" else cached_office_pdf(f, course_dir)
-                    select_pages(_page_count(fitz, src_pdf), sel, f)
+            request, pdf, nb = material_request(f, mat, course_dir, fitz, sel)
+            pages = request["selected_pages"]
+            reuse = matches_request(mat, request)
+            draft = safe_media_path(course_dir / "草稿", f"{mat['dirname']}.md") if reuse else None
+            if reuse and is_done(mat, draft, vlm, course_dir):
                 row.update(status="跳过（已完成）", pages=mat.get("pages"), pages_to_ocr=0)
-            elif f.suffix.lower() == ".ipynb":
-                nb = json.loads(f.read_text(encoding="utf-8"))
-                row.update(status="待处理", cells=len(nb.get("cells", [])), pages_to_ocr=0,
+            elif nb is not None:
+                row.update(status="待处理", cells=len(pages), pages_to_ocr=0,
                            note="ipynb在本地解析，不走OCR，几乎不耗时")
             else:
-                src_pdf = f if f.suffix.lower() == ".pdf" else cached_office_pdf(f, course_dir)
-                pages = select_pages(_page_count(fitz, src_pdf), sel, f)
-                chunks = (mat or {}).get("chunks") or []
+                if pdf is None:
+                    request, _, _ = material_request(f, {}, course_dir, fitz, sel)
+                    pages = request["selected_pages"]
+                    reuse = matches_request(mat, request)
+                chunks = mat.get("chunks") if reuse else None
                 if chunks:  # 之前处理过一部分，只算没完成的块
                     todo = sum(len(c["pages"]) for c in chunks
                                if c["status"] != "ok" or not (course_dir / c["cache"]).exists())
@@ -2136,19 +2178,34 @@ def main(args):
         log(f"[{mat['id']}] {f.name}（{TYPE_NAMES[tp]}）")
         progress(f"第{idx}/{len(files)}份开始：资料{mat['id']} {f.name}")
         work_dir = course_dir / ".临时" / mat["id"]
-        work_dir.mkdir(parents=True, exist_ok=True)
         office_cache = None
 
         try:
+            request, src_pdf, nb = material_request(f, mat, course_dir, fitz, sel)
+            pages = request["selected_pages"]
+            reuse = matches_request(mat, request)
             draft_path = safe_media_path(course_dir / "草稿", f"{mat['dirname']}.md")
-            if is_done(mat, draft_path, vlm, course_dir):
-                if sel is not None and f.suffix.lower() != ".ipynb":
-                    src_pdf = f if f.suffix.lower() == ".pdf" else cached_office_pdf(f, course_dir)
-                    select_pages(_page_count(fitz, src_pdf), sel, f)
+            if reuse and is_done(mat, draft_path, vlm, course_dir):
                 progress(f"资料{mat['id']} 已完成，跳过")
                 summary.append({"id": mat["id"], "name": mat["name"], "status": "skipped（已完成）",
                                 "draft": f"草稿/{mat['dirname']}.md"})
                 continue
+            if src_pdf is None and nb is None:
+                request, src_pdf, _ = material_request(f, {}, course_dir, fitz, sel)
+                pages = request["selected_pages"]
+                reuse = matches_request(mat, request)
+            work_dir.mkdir(parents=True, exist_ok=True)
+            if not reuse:
+                for image in _material_media_dir(course_dir, mat).glob("p[0-9]*_[0-9]*.*"):
+                    if re.fullmatch(r"p[0-9]{3,}_[0-9]{2,}\.(png|jpg|gif|webp|bmp)", image.name):
+                        image.unlink()
+                cache_dir = safe_media_path(safe_media_path(course_dir, ".缓存"), mat["id"])
+                if cache_dir.is_dir():
+                    shutil.rmtree(cache_dir)
+                mat.update(request, chunks=[], images={})
+                for key in ("status", "dl_stats", "engine_fallback"):
+                    mat.pop(key, None)
+            mat["pages"] = len(pages)
             images = mat.get("images", {})
             mat["images"] = {key: entry for key, entry in images.items() if key and isinstance(entry, dict)} \
                 if isinstance(images, dict) else {}
@@ -2158,31 +2215,24 @@ def main(args):
                     state == "ok" and not isinstance(entry.get("text"), str)
                 ):
                     entry.pop("vlm", None)
-            if f.suffix.lower() == ".ipynb":
-                body = process_ipynb_material(mat, f, course_dir, cfg)
+            if nb is not None:
+                body = process_ipynb_material(mat, nb, course_dir, cfg)
                 run_vlm(mat, course_dir, vlm, manifest, cfg)
                 for key, e in mat["images"].items():
                     body = body.replace(f"@@IMG:{key}@@", vlm_text_block(e))
                 atomic_write_text(draft_path, body)
                 mat["chunks"] = []
-                expected = mat["pages"]
-                info = verify_and_summarize(mat, course_dir, expected)
             else:
-                if f.suffix.lower() == ".pdf":
-                    src_pdf = f
-                else:
-                    src_pdf = office_cache = cached_office_pdf(f, course_dir)
-                total = _page_count(fitz, src_pdf)
-                pages = select_pages(total, sel, f)
                 if not pages:
-                    raise RuntimeError(f"没有可处理的页（共{total}页）")
-                mat["pages"], mat["selected_pages"] = len(pages), (sel and pages)
+                    raise RuntimeError("没有可处理的页（共0页）")
+                if f.suffix.lower() != ".pdf":
+                    office_cache = src_pdf
                 process_pdf_material(mat, src_pdf, pages, course_dir, work_dir, cfg, vlm, fitz, chain, start,
                                      save=save_manifest)
                 run_vlm(mat, course_dir, vlm, manifest, cfg)
                 md, n_pages, _ = assemble(mat, course_dir, mat["images"])
                 atomic_write_text(draft_path, md)
-                info = verify_and_summarize(mat, course_dir, len(pages))
+            info = verify_and_summarize(mat, course_dir, len(pages))
         except Exception as e:  # noqa: BLE001
             mat["status"] = "failed"
             info = {"id": mat["id"], "name": mat["name"], "status": "failed", "error": str(e)[:300]}

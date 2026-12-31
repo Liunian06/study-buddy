@@ -9,7 +9,7 @@
 | 考试规则 | 产出 | 模板 | 示例 |
 |---|---|---|---|
 | 可以携带任意纸质材料（全开卷） | **默认优先**：教材对照提纲（先列关键词-教材索引表再全面押题与原文分点答案）；也可按需选开卷提纲（按知识点整理，全、可索引） | 教材对照提纲[exam-open-textbook.template.tex](../assets/templates/exam-open-textbook.template.tex)；开卷提纲[exam-open.template.tex](../assets/templates/exam-open.template.tex) | [open_textbook_example.tex](../assets/examples/exams/open_textbook_example.tex)；[open_example.tex](../assets/examples/exams/open_example.tex) |
-| 只能携带一张A4纸质材料 | 小抄：一页，信息密度最高 | [exam-sheet.template.tex](../assets/templates/exam-sheet.template.tex) | [sheet_example.tex](../assets/examples/exams/sheet_example.tex) |
+| 只允许携带指定纸型和页数的材料（如一页A4或A5） | 小抄，按允许的尺寸和页数排版 | [exam-sheet.template.tex](../assets/templates/exam-sheet.template.tex) | [sheet_example.tex](../assets/examples/exams/sheet_example.tex) |
 | 只能携带教材 | 教材查阅指南：告诉用户每个考点在教材哪一页 | [exam-textbook.template.tex](../assets/templates/exam-textbook.template.tex) | [textbook_example.tex](../assets/examples/exams/textbook_example.tex) |
 | 全闭卷 | 背诵稿加填空版，两份来自同一个tex | [exam-closed.template.tex](../assets/templates/exam-closed.template.tex) | [closed_example.tex](../assets/examples/exams/closed_example.tex) |
 | 用户自定义 | 先问清具体限制，套上面最接近的一种 | 同上 | 同上 |
@@ -52,7 +52,7 @@
 |---|---|---|
 | 复习计划“交付物”表 | 一行一形式：形式、文件名、生成日期、覆盖知识点数，状态为`已交付` | 不写页数以外的评价 |
 | 复习计划“知识点与掌握度”表 | 只补提纲里有、表里没有的点，档位“未接触”、状态“待讲”、依据按来源标 | 不改已有行的档位和状态，生成提纲不算掌握度提升 |
-| 复习计划“执行记录” | 用户用填空版自测之后才追加，按检验结果和错因填 | 生成提纲本身不记执行记录 |
+| 复习计划“执行记录” | 填空自测后记录填空错点和错因，下一轮复习优先补这些点。全对记为记忆通过，目标档位仍按对应的复述或做题表现判定 | 生成提纲本身不记执行记录 |
 | `学习档案.md`的已学内容 | 自测全对且已达到目标档位的点 | 只生成过提纲、还没背的点 |
 
 - 最小版复习计划的创建字段与回写规则统一见[data-layout.md](data-layout.md)的“复习计划的创建与最小版”
@@ -113,12 +113,12 @@
 - `\kw{}`只包一个短关键词（不超过8个字），因为填空版的空白不能折行；一句话里的几个关键词分别包
 - 对比类内容（A和B的区别）写成表格，更好背
 - 编译两次：`compile_tex.py x.tex`出背诵稿，`compile_tex.py x.tex --fill`出填空版（文件名自动加“_填空版”）
-- 用户背完后用填空版自测，错的写进`错题本.md`
+- 用户背完后用填空版自测，错点写进`错题本.md`和复习计划的“执行记录”
 
 ## tex怎么写
 
-- 从模板复制一份开始，只改标题信息和正文。导言区（`\begin{document}`之前）不要动，不要自己加宏包和宏，不引入外部图片
-- 提纲类模板默认A4竖版、上下左右页边距15mm（`\SBMARGIN`）、字号10pt、行距14pt；小抄默认A4横版7栏、页边距5mm
+- 从模板复制一份，填写标题和正文。小抄可按考试规则和实测打印偏好调整打印参数，其余样式沿用模板。
+- 小抄默认A4横版7栏、字号5pt、行距5pt、边距5mm。用`geometry`设置纸型和方向，如`a5paper,portrait`；用`\SBSIZE`、`\SBLEAD`、`\SBMARGIN`设置字号、行距和边距。其他提纲模板默认A4竖版、边距15mm、字号10pt、行距14pt。
 - 模板里的占位符用【 】包着，替换时连括号一起去掉。没替换完的占位符会原样印进PDF，编译前扫一遍有没有残留的【
 - 公式放在`$...$`或`\[ \]`里，数学环境里不要放汉字（字体里没有，会缺字）；公式里要写汉字时用`\text{}`
 - 公式外这些字符要转义：
@@ -152,8 +152,8 @@ python scripts/compile_tex.py <文件>.tex --fill           # 闭卷填空版
 
 | 字段 | 含义 | 怎么办 |
 |---|---|---|
-| `status: ok` | 编译成功，`pdf`是输出路径，`pages`是页数 | 看`warnings`，没有就交付 |
-| `status: error` | 编译失败，`errors`里有行号、错误信息和出错那行的内容，`hints`是常见原因 | 按行号改tex，改完重新编译，最多改5轮；第一个错误往往引出后面一串，先只改第一个 |
+| `status: ok` | 编译成功，`pdf`是输出路径，`pages`是页数，`page_sizes_mm`按页列出实际宽高 | 核对纸型、方向、页数和`warnings` |
+| `status: error` | `message`说明失败原因，有tex诊断时附`errors`和`hints` | 先处理首个错误，改完重新编译，最多5轮 |
 | `status: overflow` | 页数超过上限（不自动缩放字号） | 删低权重内容后重新编译，保持标尺实测或默认字号不变 |
 | `status: no_engine` | 没装xelatex | 见下，tex已保存，装好后再编译 |
 | `warnings` | 缺字、行宽溢出、引用不存在 | 缺字：换成常见字符；行宽溢出：拆开过长的公式或表格 |
@@ -164,7 +164,7 @@ python scripts/compile_tex.py <文件>.tex --fill           # 闭卷填空版
 
 ## 编译后检查
 
-- PDF页数符合规则（小抄不超页，开卷看页数是否合理）
+- PDF页数和每页尺寸符合规则。`page_sizes_mm`按宽、高记录毫米值，例如A5竖版约148×210mm，横版约210×148mm。尺寸不符时改`geometry`后重新编译。
 - `warnings`为空，或者逐条解释过
 - 没有残留的占位符【
 - 填空版和背诵稿的内容一致，只差关键词

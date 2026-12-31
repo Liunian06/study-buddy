@@ -1,13 +1,14 @@
-% 小抄模板（只能带一张A4）。编译：python scripts/compile_tex.py <文件>.tex --max-pages 1
+% 小抄模板。编译：python scripts/compile_tex.py <文件>.tex --max-pages 1
 % 超过一页时删减低权重内容后重新编译
-% 规则：只改标题信息和正文，导言区（\begin{document}之前）不要动，不要自己加宏包和宏，不引入外部图片
+% 按考试规则和打印偏好修改下方打印参数，再填写标题和正文。
 % 【 】里是要替换的占位内容（替换时连括号一起去掉）。公式外的 % & # _ $ ^ ~ { } \ 要转义，见 references/exam-notes.md
 % 写法：信息密度优先。每个知识点一个 \hd{}，下面几条短要点；公式用行内 $...$，不用 \[ \]
-\documentclass[a4paper,fontset=windows]{ctexart}
+\documentclass[fontset=windows]{ctexart}
+% 打印参数：字号和行距用pt，边距用mm；geometry的前两项是纸型和方向。
 \ifdefined\SBSIZE\else\def\SBSIZE{5}\fi
 \ifdefined\SBLEAD\else\def\SBLEAD{5}\fi
 \ifdefined\SBMARGIN\else\def\SBMARGIN{5}\fi
-\usepackage[landscape,margin=\SBMARGIN mm]{geometry}
+\usepackage[a4paper,landscape,margin=\SBMARGIN mm]{geometry}
 \usepackage{amsmath,amssymb,enumitem,multicol,booktabs,xcolor}
 \makeatletter
 \renewcommand\normalsize{\@setfontsize\normalsize{\SBSIZE}{\SBLEAD}%
@@ -31,7 +32,7 @@
 \newcommand{\bx}[4][0.4pt]{{\setlength{\fboxrule}{#1}\setlength{\fboxsep}{0.8pt}\fcolorbox{#2}{#3}{#4}}}
 
 \begin{document}
-{\bfseries 【课程名】　【考试日期】}\hfill{【A4横版一页】}
+{\bfseries 【课程名】　【考试日期】}
 \begin{multicols}{7}
 \raggedright
 \hd{【知识点】}

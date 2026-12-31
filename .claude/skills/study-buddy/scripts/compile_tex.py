@@ -4,7 +4,7 @@ r"""编译考试提纲的tex源文件为PDF（xelatex，MiKTeX或TeX Live都行�
 用法：python compile_tex.py 提纲.tex [-o 输出.pdf] [--fill] [--max-pages N] [--keep]
   --fill        编译填空版：模板里的\kw{答案}变成下划线空白；不加时\kw是加粗
   --max-pages   页数上限（如一页A4小抄填1）：超页时不自动缩放字号，直接返回overflow，需要删减内容后重编
-结果以JSON输出到stdout，进度日志输出到stderr。成功时含pages和last_page_fill（最后一页内容占页面高度的比例）。
+结果以JSON输出到stdout，进度日志输出到stderr。成功时返回pages、每页宽高page_sizes_mm和末页填充比例last_page_fill。
 
 退出码：0成功；1编译失败或超页（按errors里的行号改tex后重新编译）；2参数或环境错误（找不到xelatex等）。
 """
@@ -79,11 +79,8 @@ def find_engine():
 
 
 def is_miktex(engine):
-    try:
-        r = subprocess.run([engine, "--version"], capture_output=True, timeout=60)
-        return b"MiKTeX" in (r.stdout + r.stderr)
-    except Exception:  # noqa: BLE001
-        return False
+    r = subprocess.run([engine, "--version"], capture_output=True, timeout=60)
+    return b"MiKTeX" in (r.stdout + r.stderr)
 
 
 class BuildTimeout(Exception):
@@ -164,10 +161,11 @@ def build(engine, miktex, work, defs):
     """最多三遍：目录、引用、longtable需要多遍才稳定。返回(日志, 错误列表)"""
     text, errors = "", []
     for i in range(3):
+        (work / "out.pdf").unlink(missing_ok=True)
         text, rc = run_once(engine, miktex, work, defs)
         errors = parse_errors(text)
-        if not errors and rc != 0 and not (work / "out.pdf").exists():
-            errors = [{"line": None, "message": f"xelatex返回码{rc}，没有生成PDF", "context": text[-300:]}]
+        if rc != 0 and not errors:
+            errors = [{"line": None, "message": f"xelatex返回码{rc}", "context": text[-300:]}]
         if errors:
             break
         if i >= 1 and not RERUN_PATTERN.search(text):
@@ -175,13 +173,24 @@ def build(engine, miktex, work, defs):
     return text, errors
 
 
-def page_count(text):
-    m = re.search(r"Output written on .*?\((\d+) pages?", text)
-    return int(m.group(1)) if m else None
+def page_sizes_mm(pdf):
+    import pymupdf
+
+    sizes = []
+    with pymupdf.open(str(pdf)) as doc:
+        for page in doc:
+            box = page.mediabox
+            width, height = box.width, box.height
+            if page.rotation in (90, 270):
+                width, height = height, width
+            sizes.append([round(width * 25.4 / 72, 2), round(height * 25.4 / 72, 2)])
+    if not sizes:
+        raise RuntimeError("无法读取PDF页数")
+    return sizes
 
 
 # 最后一页的填充比例交给 LaTeX 自己算：\pagetotal 是当前页已用高度，\pagegoal 是页面目标高度，
-# 两者相除得到百分比，编译时打到日志里，由 parse_fill 读出来。不解析 PDF，不依赖任何 PDF 库。
+# 两者相除得到百分比，编译时打到日志里，由parse_fill读出来。
 # 探针注入在 \end{document} 之前，模板源文件不用改，也不需要 agent 手写这段。
 # 注意用 \newcount 分配独立寄存器：裸用 \count254 会撞上 LaTeX 的 \count@，引发 Arithmetic overflow。
 # 最后一页刚好写满、页面已输出时 \pagegoal 回到 \maxdimen，此时按满页算。
@@ -264,52 +273,53 @@ def main():
     if not engine:
         # tex源文件已经在用户手里，没有编译器时不算失败，装好之后再编译即可
         emit({"status": "no_engine", "message": INSTALL_HINT, "tex": str(src)}, 2)
-    miktex = is_miktex(engine)
-
     base_defs = r"\def\SBFILL{1}" if args.fill else ""
-
-    work = Path(tempfile.mkdtemp(prefix="sbtex_"))  # 临时目录用ASCII路径，避开中文和空格路径的麻烦
-    # fontset=windows换成当前平台的字体集；Windows上原样不动
-    src_text = src_text.replace("fontset=windows", f"fontset={FONTSET}")
-    src_text = inject_fill_probe(src_text)
-    (work / "main.tex").write_text(src_text, encoding="utf-8")
-
-    result = {"status": "error", "tex": str(src), "variant": "填空版" if args.fill else "正常版"}
+    result = {"status": "error", "tex": str(src), "variant": "填空版" if args.fill else "正常版",
+              "fontset": FONTSET}
     code = 1
+    work = None
     try:
+        miktex = is_miktex(engine)
+        result["engine"] = "MiKTeX" if miktex else "xelatex"
+        work = Path(tempfile.mkdtemp(prefix="sbtex_"))
+        src_text = src_text.replace("fontset=windows", f"fontset={FONTSET}")
+        (work / "main.tex").write_text(inject_fill_probe(src_text), encoding="utf-8")
         log("编译……")
         text, errors = build(engine, miktex, work, base_defs)
         if errors:
-            result.update(status="error", errors=errors, hints=hints_for(errors),
-                          message="编译失败：按errors里的行号改tex，改完重新编译")
+            result.update(errors=errors, hints=hints_for(errors), message="编译失败，请查看errors")
         else:
-            pages = page_count(text)
+            pdf = work / "out.pdf"
+            sizes = page_sizes_mm(pdf)
+            pages = len(sizes)
             warnings = parse_warnings(text)
             if RERUN_PATTERN.search(text):
                 warnings.append("已达到3遍编译上限，LaTeX仍提示重跑，引用或表格列宽可能尚未稳定")
-            result.update(pages=pages, warnings=warnings)
-            if args.max_pages is None or (pages is not None and pages <= args.max_pages):
-                out.parent.mkdir(parents=True, exist_ok=True)
-                try:
-                    shutil.copyfile(work / "out.pdf", out)
-                except PermissionError:
-                    result.update(status="error", message=f"输出文件被占用，请先关闭它：{out}")
-                else:
-                    result.update(status="ok", pdf=str(out), last_page_fill=parse_fill(text))
-                    code = 0
-            else:
+            result.update(pages=pages, page_sizes_mm=sizes, warnings=warnings)
+            if args.max_pages is not None and pages > args.max_pages:
                 result.update(status="overflow",
-                              message=f"共{pages}页，超过上限{args.max_pages}页：不自动缩放字号，请删减内容（先删低权重的点）后重新编译")
-    except BuildTimeout as e:
-        result.update(status="error", message=str(e))
+                              message=f"共{pages}页，超过上限{args.max_pages}页，请删减低权重内容后重新编译")
+            else:
+                out.parent.mkdir(parents=True, exist_ok=True)
+                fd, tmp = tempfile.mkstemp(suffix=".part", dir=out.parent)
+                try:
+                    with os.fdopen(fd, "wb") as dst, pdf.open("rb") as src_pdf:
+                        shutil.copyfileobj(src_pdf, dst)
+                    os.replace(tmp, out)
+                except BaseException:
+                    Path(tmp).unlink(missing_ok=True)
+                    raise
+                result.update(status="ok", pdf=str(out), last_page_fill=parse_fill(text))
+                code = 0
+    except (BuildTimeout, OSError, subprocess.SubprocessError, ImportError, RuntimeError, ValueError) as e:
+        result["message"] = str(e)
     finally:
-        if args.keep:
-            result["build_dir"] = str(work)
-        else:
-            shutil.rmtree(work, ignore_errors=True)
+        if work is not None:
+            if args.keep:
+                result["build_dir"] = str(work)
+            else:
+                shutil.rmtree(work, ignore_errors=True)
 
-    result["engine"] = "MiKTeX" if miktex else "xelatex"
-    result["fontset"] = FONTSET
     emit(result, code)
 
 
@@ -319,6 +329,8 @@ if __name__ == "__main__":
         sys.stderr.reconfigure(encoding="utf-8")
     try:
         main()
+    except (OSError, RuntimeError, ValueError) as e:
+        emit({"status": "error", "message": str(e)}, 2)
     except SystemExit as e:
         code = e.code
     if code in (0, 1):
